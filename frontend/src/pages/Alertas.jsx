@@ -3,24 +3,24 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { TablaAlertas } from '../components/alertas/TablaAlertas'
 import { ModalGestion, ModalIncidencia } from '../components/alertas/ModalesAlerta'
+import { ModalLectura } from '../components/lecturas/ModalLectura'
 import { ModalMantencion } from '../components/mantenciones/ModalMantencion'
 import {
   BotonLimpiar, Button, Icon, PageHead, Pager, SelectOrden, compararTexto, useFiltros, useOrden, usePaginacion, useToast,
 } from '../components/ui'
-import { compararCodigo } from '../lib/formato'
+import { ESTADOS_EQUIPO, compararCodigo } from '../lib/formato'
 import { alertasApi, catalogos, useConsulta } from '../services'
 
-const CHIPS = [
-  ['todas', 'Todas', () => true],
-  ['rojo', 'Vencidas', (a) => a.nivel === 'rojo'],
-  ['proximas', 'Por vencer', (a) => a.tipo === 'mantencion' && (a.nivel === 'naranja' || a.nivel === 'amarillo')],
-  ['naranja', 'Críticas', (a) => a.nivel === 'naranja'],
-  ['amarillo', 'Próximas', (a) => a.nivel === 'amarillo'],
-  ['gestion', 'En gestión', (a) => !!a.gestion],
-  ['sinGestion', 'Sin gestionar', (a) => a.tipo === 'mantencion' && !a.gestion],
-  ['inconsistente', 'Inconsistentes', (a) => a.tipo === 'inconsistente'],
-]
-const NIVEL = { rojo: 0, naranja: 1, amarillo: 2 }
+/* Un chip por estado. Son excluyentes (cada equipo está en uno solo), así la suma da el total */
+const CHIPS = [['todas', 'Todas', () => true], ...ESTADOS_EQUIPO.map(([c, t]) => [c, t, (a) => a.nivel === c])]
+const NIVEL = { gris: 0, rojo: 1, naranja: 2, amarillo: 3, verde: 4 }
+
+/* La gestión es aparte de los estados: solo aplica a por vencer, crítica y vencida */
+const necesitaGestion = (a) => a.tipo === 'mantencion' && a.nivel !== 'verde'
+const GESTION = {
+  gestion: (a) => !!a.gestion,
+  sinGestion: (a) => necesitaGestion(a) && !a.gestion,
+}
 
 const COMPARAR = {
   nivel: (a, b) => NIVEL[a.nivel] - NIVEL[b.nivel] || a.estado.restante - b.estado.restante,
@@ -32,7 +32,7 @@ const COMPARAR = {
   destino: (a, b) => compararTexto(a.equipo.destino, b.equipo.destino),
 }
 
-const VACIOS = { nivel: 'todas', q: '', cat: '', dest: '' }
+const VACIOS = { nivel: 'todas', q: '', cat: '', dest: '', gest: '' }
 
 /* Alertas del sistema (vAlertas() del prototipo + filtros, orden y limpieza) */
 export default function Alertas() {
@@ -40,9 +40,9 @@ export default function Alertas() {
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [modal, setModal] = useState(null) // { tipo: 'gestion'|'incidencia'|'mantencion', id }
+  const [modal, setModal] = useState(null) // { tipo: 'gestion'|'incidencia'|'mantencion'|'lectura', id }
 
-  // Desde el panel llega ?nivel=rojo o ?nivel=proximas
+  // Desde el panel llega ?nivel=rojo o ?nivel=naranja
   const f = useFiltros('alertas', VACIOS, { nivel: params.get('nivel') })
   const o = useOrden('alertas', COMPARAR, { col: 'nivel', asc: true })
   useEffect(() => {
@@ -53,15 +53,16 @@ export default function Alertas() {
   const { datos: categorias } = useConsulta(() => catalogos.getCategorias())
   const { datos: destinos } = useConsulta(() => catalogos.getDestinos())
 
-  const { nivel, q, cat, dest } = f.filtros
-  // Primero los filtros de búsqueda/categoría/destino; los chips cuentan sobre ese resultado
+  const { nivel, q, cat, dest, gest } = f.filtros
+  // Primero los filtros de búsqueda/categoría/destino/gestión; los chips cuentan sobre ese resultado
   const base = (todas || []).filter((a) => {
     const e = a.equipo
     const t = q.trim().toLowerCase()
     return (
       (!t || `${e.codigo} ${e.nombre} ${e.marca} ${e.modelo} ${e.cliente}`.toLowerCase().includes(t)) &&
       (!cat || e.categoria === cat) &&
-      (!dest || e.destino === dest)
+      (!dest || e.destino === dest) &&
+      (!gest || GESTION[gest](a))
     )
   })
   const predicado = (CHIPS.find((c) => c[0] === nivel) || CHIPS[0])[2]
@@ -86,12 +87,17 @@ export default function Alertas() {
           Revisar
         </Button>
       )}
-      {a.tipo === 'mantencion' && puede('gestionarAlertas') && (a.gestion ? (
+      {a.tipo === 'sinLectura' && puede('registrarLectura') && (
+        <Button size="sm" variant="dark" icon="gauge" iconSize={15} onClick={() => setModal({ tipo: 'lectura', id: a.equipo.id })}>
+          Registrar lectura
+        </Button>
+      )}
+      {necesitaGestion(a) && puede('gestionarAlertas') && (a.gestion ? (
         <Button size="sm" icon="refresh" iconSize={15} onClick={() => reabrir(a.equipo.id)}>Reabrir</Button>
       ) : (
         <Button size="sm" icon="check" iconSize={15} onClick={() => setModal({ tipo: 'gestion', id: a.equipo.id })}>En gestión</Button>
       ))}
-      {a.tipo === 'mantencion' && puede('registrarMantencion') && (
+      {necesitaGestion(a) && puede('registrarMantencion') && (
         <Button size="sm" variant="primary" icon="wrench" iconSize={15} onClick={() => setModal({ tipo: 'mantencion', id: a.equipo.id })}>
           Mantención
         </Button>
@@ -108,7 +114,7 @@ export default function Alertas() {
       <PageHead
         num="04 — Alertas"
         titulo="Alertas del sistema"
-        desc="Se generan solas al comparar cada lectura con la lectura programada del equipo (umbral de aviso: 50 h maquinaria · 300 km camionetas · 1.000 km transporte). Restante positivo = lo que queda; negativo = exceso."
+        desc="Estado de cada equipo según su lectura actual y la lectura a la que le toca la próxima mantención (aviso: 50 h maquinaria · 300 km camionetas · 1.000 km transporte). Cada equipo está en un solo estado, así los totales cuadran. Restante positivo = lo que queda; negativo = exceso."
       />
       <div className="panel corner">
         <div className="panel-head">
@@ -139,6 +145,11 @@ export default function Alertas() {
                 <option key={d.nombre} value={d.nombre}>{d.nombre}</option>
               ))}
             </select>
+            <select value={gest} onChange={(e) => f.set('gest', e.target.value)} title="Solo aplica a por vencer, críticas y vencidas">
+              <option value="">Gestión: todas</option>
+              <option value="gestion">En gestión ({(todas || []).filter(GESTION.gestion).length})</option>
+              <option value="sinGestion">Sin gestionar ({(todas || []).filter(GESTION.sinGestion).length})</option>
+            </select>
             <SelectOrden
               orden={o}
               opciones={[
@@ -152,7 +163,7 @@ export default function Alertas() {
             />
             <BotonLimpiar hay={f.hay} onClick={f.limpiar} />
           </div>
-          <span className="mono small muted">{String(lista.length).padStart(2, '0')} ALERTAS</span>
+          <span className="mono small muted">{String(lista.length).padStart(2, '0')} EQUIPOS</span>
         </div>
         <TablaAlertas lista={pag.items} acciones={acciones} th={o.th} />
         <Pager pag={pag} />
@@ -161,6 +172,7 @@ export default function Alertas() {
       {modal?.tipo === 'gestion' && <ModalGestion equipo={todas.find((a) => a.equipo.id === modal.id)?.equipo} onClose={cerrar} />}
       {modal?.tipo === 'incidencia' && <ModalIncidencia id={modal.id} onClose={cerrar} />}
       {modal?.tipo === 'mantencion' && <ModalMantencion equipoId={modal.id} onClose={cerrar} />}
+      {modal?.tipo === 'lectura' && <ModalLectura equipoId={modal.id} onClose={cerrar} />}
     </>
   )
 }

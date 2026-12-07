@@ -15,7 +15,11 @@ from .models import (
     Auditoria, Categoria, Destino, Dispositivo, Equipo, EstadoSync, GestionAlerta, Incidencia, Insumo, Lectura,
     LecturaPendiente, Mantencion, MantencionInsumo, Telemetria,
 )
-from .reglas import AUTO_SEGUNDOS, COOLDOWN_SEGUNDOS, PERMISOS, es_gps, estado_equipo, fmt, origen_de
+from .datos.historial import CON_PAUTA
+from .serial import ids_sin_lectura
+from .reglas import (
+    AUTO_SEGUNDOS, COOLDOWN_SEGUNDOS, PERMISOS, clase_mantencion, es_gps, estado_equipo, fmt, origen_de, tipo_con_clase,
+)
 
 SISTEMA = "Sistema"
 
@@ -237,9 +241,14 @@ def registrar_mantencion(usuario, d):
         if cantidad <= 0:
             raise ErrorNegocio(f"La cantidad de {insumo.nombre} debe ser mayor a 0.")
         insumos.append((insumo, cantidad))
+    # Preventiva si se hizo antes de pasar la lectura programada; Correctiva si se hizo después
+    programada = estado_equipo(eq)["proxima"]
+    tipo = (d.get("tipo") or "").strip()
+    if CON_PAUTA.match(tipo):
+        tipo = tipo_con_clase(tipo, clase_mantencion(valor, programada))
     m = Mantencion.objects.create(
         equipo=eq, ot=(d.get("ot") or "").strip() or "OT-" + str(int(time.time() * 1000))[-6:],
-        fecha=fecha, tipo=d.get("tipo") or "", valor=valor,
+        fecha=fecha, tipo=tipo, valor=valor, programada=programada,
         responsable=(d.get("responsable") or "").strip() or nombre_de(usuario), registrado_por=_autenticado(usuario),
     )
     MantencionInsumo.objects.bulk_create(
@@ -256,22 +265,44 @@ def registrar_mantencion(usuario, d):
 
 
 # ---------------- Alertas ----------------
+NIVELES = {"gris": 0, "rojo": 1, "naranja": 2, "amarillo": 3, "verde": 4}
+
+
 def alertas():
-    """Calculadas con el semáforo: rojo → naranja → amarillo, y por lo que resta."""
+    """Estado de toda la flota activa (cada equipo en un solo nivel, así los totales cuadran).
+    Orden: sin lectura → vencida → crítica → por vencer → operativa, y dentro de cada nivel por lo que resta."""
     incidencias = {i.equipo_id: i for i in Incidencia.objects.filter(resuelta=False).select_related("dispositivo")}
     gestiones = {g.equipo_id: g for g in GestionAlerta.objects.select_related("usuario")}
+    sin_lectura = ids_sin_lectura()
     lista = []
     for eq in Equipo.objects.filter(activo=True):
         inc = incidencias.get(eq.id)
-        est = estado_equipo(eq, bool(inc))
-        if inc:
-            lista.append({"tipo": "inconsistente", "nivel": "rojo", "equipo": eq, "estado": est, "incidencia": inc, "gestion": None})
-        elif est["color"] != "verde":
-            lista.append({"tipo": "mantencion", "nivel": est["color"], "equipo": eq, "estado": est,
-                          "incidencia": None, "gestion": gestiones.get(eq.id)})
-    orden = {"rojo": 0, "naranja": 1, "amarillo": 2}
-    lista.sort(key=lambda a: (orden[a["nivel"]], a["estado"]["restante"]))
+        est = estado_equipo(eq, bool(inc), eq.id in sin_lectura)
+        lista.append({
+            "tipo": "inconsistente" if inc else "sinLectura" if est["color"] == "gris" else "mantencion",
+            "nivel": est["color"], "equipo": eq, "estado": est, "incidencia": inc,
+            "gestion": None if inc or est["color"] == "verde" else gestiones.get(eq.id),
+        })
+    lista.sort(key=lambda a: (NIVELES[a["nivel"]], a["estado"]["restante"]))
     return lista
+
+
+@transaction.atomic
+def editar_stock_completo(usuario, codigo, valor):
+    """Stock con la bodega llena de un insumo (define cuándo pasa a Stock crítico). Vacío = defecto de la unidad."""
+    requiere(usuario, "crudEquipos")
+    insumo = Insumo.objects.filter(pk=codigo).first()
+    if insumo is None:
+        raise ErrorNegocio("Insumo no encontrado.")
+    nuevo = None if valor in (None, "") else _num(valor)
+    if valor not in (None, "") and (nuevo is None or nuevo <= 0):
+        raise ErrorNegocio("El stock completo debe ser un número mayor a 0.")
+    anterior = insumo.stock_completo
+    insumo.stock_completo = nuevo
+    insumo.save(update_fields=["stock_completo"])
+    auditar(usuario, "Stock completo de insumo",
+            f"{insumo.codigo}: {fmt(anterior) if anterior else 'por defecto'} → {fmt(nuevo) if nuevo else 'por defecto'} {insumo.unidad}")
+    return insumo
 
 
 @transaction.atomic

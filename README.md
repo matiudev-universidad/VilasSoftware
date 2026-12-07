@@ -176,6 +176,33 @@ Reglas del código:
 - Al cambiar la contraseña (botón del candado 🔒 junto al nombre del usuario, abajo en el menú lateral) se exigen **12 caracteres o más y al menos un carácter especial**.
 - Las contraseñas se guardan cifradas (PBKDF2-SHA256), nunca en texto plano.
 
+**¿Olvidaste tu contraseña?**
+
+Funciona igual que la verificación en dos pasos (código simulado en pantalla, no hay servicio de correo):
+
+1. En el login presiona **"¿Olvidaste tu contraseña?"** e ingresa tu correo.
+2. Aparece el **correo simulado** con un código de 6 dígitos. Escríbelo.
+3. Si coincide, se habilitan los campos de **contraseña nueva** (misma política: 12 caracteres y un carácter especial).
+   Tienes 10 minutos para cambiarla. Luego vuelves al login y entras con la nueva.
+
+**Estados de los equipos (alertas)**
+
+Cada equipo está en **un solo** estado, así los totales siempre cuadran:
+**Operativa** · **Por vencer** (dentro del aviso) · **Crítica** (mitad del aviso o menos) · **Vencida** (pasó la
+lectura programada) · **Sin lectura** (nunca se le registró una lectura, o la última es inconsistente).
+
+**Mantenciones preventivas y correctivas**
+
+Cada mantención guarda la **lectura programada** (a la que tocaba). Si se hizo **antes o justo en esa lectura es
+Preventiva**; si se hizo **pasada, es Correctiva** (ej.: pauta de 1.000 h programada a las 15.000 h y hecha a las
+15.023 h → Correctiva, pasada por 23 h). Al registrar una mantención el sistema la clasifica solo.
+
+**Stock de insumos**
+
+Cada insumo tiene un **stock completo** (bodega llena). **Sin stock** = 0 · **Stock crítico** = se consumió más de
+1/3 del stock completo (de 100 quedan 65) · **Disponible** = el resto. Litros y unidades se manejan por separado
+(por defecto 200 L y 10 un); el administrador y la encargada pueden ajustar el stock completo de cada insumo.
+
 **Panel de administración de Django**
 
 El administrador también puede entrar a **http://127.0.0.1:8000/admin/** con las mismas credenciales

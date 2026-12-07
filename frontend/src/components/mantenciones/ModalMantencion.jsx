@@ -53,6 +53,12 @@ export function ModalMantencion({ equipoId, onClose }) {
   const valor = form.valor ?? (eq ? String(eq.horometro) : '')
   const insumoActual = insumo ?? insumos?.[0]?.codigo ?? ''
 
+  // Preventiva si se hace antes de pasar la lectura programada; Correctiva si ya se pasó (lo confirma Django al guardar)
+  const conPauta = /^(preventiva|correctiva)\s+\d/i.test(tipo)
+  const dif = eq && valor !== '' && !Number.isNaN(Number(valor)) ? Number(valor) - eq.estado.proxima : null
+  const clase = dif != null && dif > 0 ? 'Correctiva' : 'Preventiva'
+  const tipoFinal = conPauta ? tipo.replace(/^(preventiva|correctiva)/i, clase) : tipo
+
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
   function cambiarEquipo(id) {
@@ -127,6 +133,12 @@ export function ModalMantencion({ equipoId, onClose }) {
               <div className="mono small muted" style={{ marginTop: 6 }}>
                 PROGRAMADA: {fmt(eq.estado.proxima)} {unidad(eq.unidad)} · PAUTA {fmt(p.pauta)} {unidad(eq.unidad)}
               </div>
+              {conPauta && dif != null && (
+                <div className={`small ${clase === 'Correctiva' ? 'txt-rojo' : ''}`} style={{ marginTop: 4 }}>
+                  Se registrará como <b>{tipoFinal}</b>
+                  {dif > 0 ? ` (pasada por ${fmt(dif)} ${unidad(eq.unidad)})` : dif < 0 ? ` (${fmt(-dif)} ${unidad(eq.unidad)} antes)` : ' (justo a tiempo)'}
+                </div>
+              )}
             </div>
             <div>
               <label htmlFor="mm-valor">Lectura al momento *</label>

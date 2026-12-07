@@ -4,8 +4,8 @@ para que las pantallas de React no tengan que cambiar.
 """
 from django.utils import timezone
 
-from .models import Incidencia
-from .reglas import PERMISOS, estado_equipo
+from .models import Equipo, Incidencia
+from .reglas import PERMISOS, estado_equipo, estado_insumo, stock_completo
 
 
 def fecha_hora(dt):
@@ -49,10 +49,17 @@ def ids_con_incidencia():
     return set(Incidencia.objects.filter(resuelta=False).values_list("equipo_id", flat=True))
 
 
-def equipo(e, con_incidencia=None):
+def ids_sin_lectura():
+    """Equipos a los que nunca se les registró una lectura (estado "Sin lectura")."""
+    return set(Equipo.objects.filter(lecturas__isnull=True).values_list("id", flat=True))
+
+
+def equipo(e, con_incidencia=None, sin_lectura=None):
     if con_incidencia is None:
         con_incidencia = ids_con_incidencia()
-    est = estado_equipo(e, e.id in con_incidencia)
+    if sin_lectura is None:
+        sin_lectura = set() if e.lecturas.exists() else {e.id}
+    est = estado_equipo(e, e.id in con_incidencia, e.id in sin_lectura)
     return {
         "id": e.id,
         "codigo": e.codigo,
@@ -91,6 +98,7 @@ def mantencion(m):
         "fecha": m.fecha.isoformat(),
         "tipo": m.tipo,
         "valor": numero(m.valor),
+        "programada": numero(m.programada),
         "responsable": m.responsable,
         "registradoPor": nombre(m.registrado_por, ""),
         "insumos": [
@@ -175,4 +183,10 @@ def destino(d):
 
 
 def insumo(i):
-    return {"codigo": i.codigo, "nombre": i.nombre, "stock": numero(i.stock), "unidad": i.unidad}
+    color, texto = estado_insumo(i)
+    return {
+        "codigo": i.codigo, "nombre": i.nombre, "stock": numero(i.stock), "unidad": i.unidad,
+        "stockCompleto": numero(stock_completo(i)),
+        "stockCompletoPropio": i.stock_completo is not None,  # False = valor por defecto de la unidad
+        "estado": {"color": color, "texto": texto},
+    }

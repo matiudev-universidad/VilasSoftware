@@ -55,28 +55,86 @@ def pauta_de_hito(eq, hito):
     return next((p for p in PAUTAS_H if p >= eq.intervalo and hito % p == 0), eq.intervalo)
 
 
-def estado_equipo(eq, tiene_incidencia=False):
-    """Semáforo de 4 niveles: verde · amarillo (dentro del aviso) · naranja (mitad del aviso o menos)
-    · rojo (vencido o lectura inconsistente)."""
+def estado_equipo(eq, tiene_incidencia=False, sin_lectura=False):
+    """Semáforo de 5 estados, excluyentes entre sí (cada equipo está en uno solo):
+    verde Operativa · amarillo Por vencer (dentro del aviso) · naranja Crítica (mitad del aviso o menos)
+    · rojo Vencida · gris Sin lectura (nunca se registró una lectura o la última es inconsistente)."""
     hito = hito_mantencion(eq)
     proxima = hito + eq.intervalo
     restante = proxima - eq.horometro
     usado = eq.horometro - hito
-    color, texto = "verde", "Operativo"
+    color, texto = "verde", "Operativa"
     if restante <= 0:
-        color, texto = "rojo", "Mantención vencida"
+        color, texto = "rojo", "Vencida"
     elif restante <= eq.aviso / 2:
-        color, texto = "naranja", "Mantención crítica"
+        color, texto = "naranja", "Crítica"
     elif restante <= eq.aviso:
-        color, texto = "amarillo", "Próxima mantención"
+        color, texto = "amarillo", "Por vencer"
     if tiene_incidencia:
-        color, texto = "rojo", "Lectura inconsistente"
+        color, texto = "gris", "Lectura inconsistente"
+    elif sin_lectura:
+        color, texto = "gris", "Sin lectura"
     return {
         "hito": hito, "proxima": proxima, "restante": restante, "usado": usado,
         "color": color, "texto": texto,
         "progreso": min(100, max(0, round(usado / eq.intervalo * 100))),
         "pauta": pauta_de_hito(eq, proxima),
     }
+
+
+def programada_para(valor_anterior, intervalo, aviso):
+    """Lectura a la que tocaba la siguiente mantención, sabiendo la lectura de la anterior
+    (misma regla que el semáforo: hito de la anterior + intervalo)."""
+    return math.floor((valor_anterior + (aviso or 0)) / intervalo) * intervalo + intervalo
+
+
+def clase_mantencion(valor, programada):
+    """Preventiva si se hizo antes de pasar la lectura programada (o justo en ella);
+    Correctiva si se hizo después (ej. programada 15.000 h, hecha a las 15.023 h → Correctiva)."""
+    return "Correctiva" if programada is not None and valor > programada else "Preventiva"
+
+
+def tipo_con_clase(tipo, clase):
+    """'Preventiva 1.000 h' + Correctiva → 'Correctiva 1.000 h' (se conserva la pauta aplicada)."""
+    tipo = (tipo or "").strip()
+    resto = re.sub(r"^(preventiva|correctiva)\b\s*", "", tipo, flags=re.I)
+    resto = re.sub(r"\d{4,}", lambda m: fmt(int(m.group())), resto)  # 1000 h → 1.000 h
+    return f"{clase} {resto}".strip()
+
+
+def programadas_del_historial(valores, intervalo, aviso):
+    """Lectura programada de cada mantención de un equipo (valores ordenados de menor a mayor).
+    La primera del historial no tiene anterior: se toma el hito más cercano (6.997 h → 7.000 h)."""
+    programadas, anterior = [], None
+    for v in valores:
+        if anterior is None:
+            programadas.append(max(intervalo, math.floor(v / intervalo + 0.5) * intervalo))
+        else:
+            programadas.append(programada_para(anterior, intervalo, aviso))
+        anterior = v
+    return programadas
+
+
+# ---------------- Stock de insumos ----------------
+# Stock completo de referencia cuando un insumo no tiene uno propio. Los litros llevan mucho más
+# que las unidades: un motor grande ocupa decenas de litros de aceite en una sola mantención.
+STOCK_COMPLETO_POR_UNIDAD = {"L": 200, "un": 10}
+STOCK_COMPLETO_DEFECTO = 10
+FRACCION_CRITICA = 1 / 3  # consumido más de 1/3 del stock completo → Stock crítico
+
+
+def stock_completo(insumo):
+    return insumo.stock_completo or STOCK_COMPLETO_POR_UNIDAD.get(insumo.unidad, STOCK_COMPLETO_DEFECTO)
+
+
+def estado_insumo(insumo):
+    """Sin stock (0) · Stock crítico (se consumió más de 1/3: de 100 quedan 65) · Disponible."""
+    if insumo.stock <= 0:
+        return "rojo", "Sin stock"
+    completo = stock_completo(insumo)
+    if completo - insumo.stock > completo * FRACCION_CRITICA:
+        return "naranja", "Stock crítico"
+    return "verde", "Disponible"
 
 
 # ---------------- Aviso anticipado ----------------

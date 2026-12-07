@@ -134,7 +134,7 @@ export default function FichaDispositivo() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Fecha</th><th>Informó</th><th>Último valor</th><th>Estado</th></tr>
+                <tr><th>Fecha de incidencia</th><th>Valor informado</th><th>Último valor válido</th><th>Estado</th></tr>
               </thead>
               <tbody>
                 {d.incidencias.map((i) => (
@@ -163,7 +163,7 @@ export default function FichaDispositivo() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Fecha</th><th>Equipo</th><th>Valor</th><th>Origen</th></tr>
+                  <tr><th>Fecha de lectura</th><th>Equipo</th><th>Lectura enviada</th><th>Origen</th></tr>
                 </thead>
                 <tbody>
                   {pag.items.map((l) => (

@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from api.datos import semilla
+from api.datos.historial import clasificar_historial
 from api.models import (
     Auditoria, BloqueoLogin, Categoria, CodigoVerificacion, Destino, Dispositivo, Equipo, EstadoSync, GestionAlerta,
     Incidencia, Insumo, Lectura, LecturaPendiente, Mantencion, MantencionInsumo, Perfil, Pluma, Telemetria,
@@ -111,6 +112,7 @@ class Command(BaseCommand):
                 MantencionInsumo(mantencion=mant, insumo_id=i["codigo"], cantidad=i["cantidad"])
                 for i in m["insumos"]
             )
+        clasificar_historial(Mantencion)  # lectura programada y Preventiva/Correctiva de cada una
 
         Dispositivo.objects.bulk_create(
             Dispositivo(

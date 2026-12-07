@@ -92,6 +92,49 @@ def reenviar_codigo(request):
     return Response(verificacion.reenviar(request))
 
 
+# ---------------- Recuperar contraseña (código al correo, simulado) ----------------
+RECUPERAR = verificacion.CodigoVerificacion.Proposito.RECUPERAR
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def recuperar_password(request):
+    """Paso 1: correo. Se "envía" un código (se muestra en pantalla, no hay servicio de correo)."""
+    return Response(verificacion.iniciar_recuperacion(request, request.data.get("email")))
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def recuperar_reenviar(request):
+    return Response(verificacion.reenviar(request, RECUPERAR))
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def recuperar_verificar(request):
+    """Paso 2: el código. Si coincide se habilita escribir la contraseña nueva."""
+    return Response(verificacion.autorizar_recuperacion(request, request.data.get("codigo")))
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def recuperar_cambiar(request):
+    """Paso 3: contraseña nueva (misma política). No abre sesión: después se entra por el login."""
+    u = verificacion.usuario_autorizado(request)
+    nueva = request.data.get("nueva") or ""
+    validar_password(nueva)
+    if nueva != (request.data.get("repetir") or ""):
+        raise ErrorNegocio("Las contraseñas nuevas no coinciden.")
+    if u.check_password(nueva):
+        raise ErrorNegocio("La nueva contraseña debe ser distinta de la actual.")
+    u.set_password(nueva)
+    u.save()
+    verificacion.terminar_recuperacion(request)
+    BloqueoLogin.objects.filter(email=u.email.lower()).delete()  # si estaba bloqueada por intentos, se libera
+    logica.auditar(u, "Recuperación de contraseña", f"{logica.nombre_de(u)} restableció su contraseña con código al correo")
+    return Response(status=204)
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def logout_view(request):
@@ -166,6 +209,12 @@ def insumos(request):
     return Response([serial.insumo(i) for i in Insumo.objects.all()])
 
 
+@api_view(["PUT"])
+def insumo(request, codigo):
+    """Solo se edita el stock completo (el stock actual viene de bodega y Planificación no lo modifica)."""
+    return Response(serial.insumo(logica.editar_stock_completo(request.user, codigo, request.data.get("stockCompleto"))))
+
+
 @api_view(["GET"])
 def auditoria(request):
     logica.requiere(request.user, "auditoria")
@@ -183,8 +232,8 @@ def equipos(request):
     qs = Equipo.objects.all()
     if request.query_params.get("incluirBajas") not in ("1", "true"):
         qs = qs.filter(activo=True)
-    con_incidencia = serial.ids_con_incidencia()
-    return Response([serial.equipo(e, con_incidencia) for e in qs])
+    con_incidencia, sin_lectura = serial.ids_con_incidencia(), serial.ids_sin_lectura()
+    return Response([serial.equipo(e, con_incidencia, sin_lectura) for e in qs])
 
 
 @api_view(["GET", "PUT", "DELETE"])
@@ -239,18 +288,20 @@ def mantenciones(request):
 # ======================================================================
 @api_view(["GET"])
 def alertas(request):
-    con_incidencia = serial.ids_con_incidencia()
-    return Response([
-        {
+    """Toda la flota activa con su estado: operativa, por vencer, crítica, vencida o sin lectura."""
+    con_incidencia, sin_lectura = serial.ids_con_incidencia(), serial.ids_sin_lectura()
+    filas = []
+    for a in logica.alertas():
+        eq = serial.equipo(a["equipo"], con_incidencia, sin_lectura)
+        filas.append({
             "tipo": a["tipo"],
             "nivel": a["nivel"],
-            "equipo": serial.equipo(a["equipo"], con_incidencia),
-            "estado": serial.equipo(a["equipo"], con_incidencia)["estado"],
+            "equipo": eq,
+            "estado": eq["estado"],
             "incidencia": serial.incidencia(a["incidencia"]) if a["incidencia"] else None,
             "gestion": serial.gestion(a["gestion"]),
-        }
-        for a in logica.alertas()
-    ])
+        })
+    return Response(filas)
 
 
 @api_view(["POST", "DELETE"])
@@ -320,11 +371,11 @@ def simular_lectura(request, pk):
 # ======================================================================
 @api_view(["GET"])
 def telemetria(request):
-    con_incidencia = serial.ids_con_incidencia()
+    con_incidencia, sin_lectura = serial.ids_con_incidencia(), serial.ids_sin_lectura()
     filas = []
     for eq, t, disp in logica.filas_telemetria():
         filas.append({
-            "equipo": serial.equipo(eq, con_incidencia),
+            "equipo": serial.equipo(eq, con_incidencia, sin_lectura),
             "t": serial.telemetria(t),
             "disp": serial.dispositivo(disp),
             "online": bool(disp) and disp.estado == Dispositivo.Estado.ONLINE,

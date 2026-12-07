@@ -5,11 +5,11 @@ import { TablaMantenciones } from '../components/mantenciones/TablaMantenciones'
 import {
   BotonLimpiar, Button, Callout, Empty, Icon, PageHead, Status, useFiltros,
 } from '../components/ui'
-import { compararCodigo, fmt, unidad } from '../lib/formato'
+import { ESTADOS_EQUIPO, compararCodigo, fmt, unidad } from '../lib/formato'
 import { catalogos, equiposApi, mantencionesApi, useConsulta } from '../services'
 
 const VACIOS = { q: '', cat: '', dest: '', est: '' }
-const ESTADOS = [['verde', 'Operativo'], ['amarillo', 'Próximo'], ['naranja', 'Crítico'], ['rojo', 'Vencido']]
+const ESTADOS = ESTADOS_EQUIPO
 
 /* Reportes de mantenciones por equipo, imprimibles a PDF.
    Se eligen uno o varios equipos con buscador y filtros; cada equipo sale en su propia hoja.
@@ -209,7 +209,7 @@ function Hoja({ equipo: e, mants, equipos, usuario }) {
         <div><span>Cliente</span><b>{e.cliente}</b></div>
         <div><span>Patente / serie</span><b className="mono">{e.patente || '—'}</b></div>
         <div><span>Lectura actual</span><b className="mono">{fmt(e.horometro)} {u}</b></div>
-        <div><span>Lectura programada</span><b className="mono">{fmt(s.proxima)} {u}</b></div>
+        <div><span>Próxima mantención</span><b className="mono">{fmt(s.proxima)} {u}</b></div>
         <div><span>Intervalo</span><b>cada {fmt(e.intervalo)} {u}</b></div>
         <div><span>Estado</span><Status color={s.color}>{s.texto}</Status></div>
       </div>

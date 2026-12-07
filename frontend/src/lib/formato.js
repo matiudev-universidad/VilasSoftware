@@ -23,7 +23,17 @@ export const COLOR_VAR = {
   amarillo: 'var(--yellow)',
   naranja: 'var(--orange)',
   rojo: 'var(--red)',
+  gris: 'var(--muted)',
 }
+
+/** Los 5 estados de un equipo (excluyentes: cada equipo está en uno solo) */
+export const ESTADOS_EQUIPO = [
+  ['verde', 'Operativa'],
+  ['amarillo', 'Por vencer'],
+  ['naranja', 'Crítica'],
+  ['rojo', 'Vencida'],
+  ['gris', 'Sin lectura'],
+]
 
 /** "Juana Pérez Soto" → "JP" */
 export const iniciales = (n) =>
@@ -57,4 +67,4 @@ export const mmss = (ms) => {
 }
 
 /** Orden del semáforo de menor a mayor gravedad (para ordenar por estado) */
-export const ORDEN_ESTADO = { verde: 0, amarillo: 1, naranja: 2, rojo: 3 }
+export const ORDEN_ESTADO = { verde: 0, amarillo: 1, naranja: 2, rojo: 3, gris: 4 }

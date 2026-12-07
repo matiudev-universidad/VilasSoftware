@@ -11,7 +11,7 @@ import { CeldaEquipo } from '../equipos/CeldaEquipo'
  */
 export function TablaAlertas({ lista, acciones, th }) {
   const cab = (col, texto, props) => (th ? th(col, texto, props) : <th key={col} {...props}>{texto}</th>)
-  if (!lista.length) return <Empty icon="checkCircle">Sin alertas en esta vista.</Empty>
+  if (!lista.length) return <Empty icon="checkCircle">No hay equipos en esta vista.</Empty>
 
   return (
     <div className="table-wrap">
@@ -19,8 +19,8 @@ export function TablaAlertas({ lista, acciones, th }) {
         <thead>
           <tr>
             {cab('codigo', 'Equipo')}
-            {cab('lectura', 'Lectura')}
-            {cab('proxima', 'Lectura programada', { className: 'th-wrap' })}
+            {cab('lectura', 'Lectura actual')}
+            {cab('proxima', 'Próxima mantención', { className: 'th-wrap' })}
             {cab('restante', 'Restante')}
             {cab('nivel', 'Estado')}
             <th />
@@ -32,7 +32,7 @@ export function TablaAlertas({ lista, acciones, th }) {
             const u = unidad(e.unidad)
             const inconsistente = a.tipo === 'inconsistente'
             return (
-              <tr key={e.id} className={`row-${a.nivel}`}>
+              <tr key={e.id} className={a.nivel === 'verde' ? '' : `row-${a.nivel}`}>
                 <td><CeldaEquipo equipo={e} /></td>
                 <td><Num valor={e.horometro} unidad={u} /></td>
                 <td><Num valor={a.estado.proxima} unidad={u} /></td>
@@ -41,6 +41,8 @@ export function TablaAlertas({ lista, acciones, th }) {
                     <span className="small">
                       IoT informó <span className="num"><b>{fmt(a.incidencia.valor)}</b></span> · último {fmt(a.incidencia.anterior)}
                     </span>
+                  ) : a.tipo === 'sinLectura' ? (
+                    <span className="small muted">Sin lecturas</span>
                   ) : (
                     <>
                       <span className={`restante ${a.nivel}`}>{signoRestante(a.estado.restante)}</span>
@@ -50,7 +52,7 @@ export function TablaAlertas({ lista, acciones, th }) {
                 </td>
                 <td>
                   {inconsistente ? (
-                    <Status color="rojo" pulse>Lectura inconsistente</Status>
+                    <Status color="gris" pulse>Lectura inconsistente</Status>
                   ) : (
                     <Status color={a.nivel} pulse={a.nivel === 'rojo' || a.nivel === 'naranja'}>
                       {a.estado.texto}

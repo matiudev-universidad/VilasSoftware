@@ -46,6 +46,7 @@ export default function Mantenciones() {
       ot: (a, b) => compararTexto(a.ot, b.ot),
       tipo: (a, b) => compararTexto(a.tipo, b.tipo),
       valor: (a, b) => a.valor - b.valor,
+      programada: (a, b) => (a.programada ?? -1) - (b.programada ?? -1),
     },
     { col: 'fecha', asc: false },
   )

@@ -67,7 +67,8 @@ function Menu({ puede }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const { datos: alertas } = useConsulta(() => alertasApi.getAlertas())
-  const badges = { alertas: alertas ? alertas.filter((a) => !a.gestion).length : 0 }
+  // Equipos que requieren atención y nadie está gestionando (las operativas no cuentan)
+  const badges = { alertas: alertas ? alertas.filter((a) => a.nivel !== 'verde' && !a.gestion).length : 0 }
 
   // La ficha de equipo (/equipos/:id) marca "Telemetría" si se abrió desde ahí
   const activa = (ruta) => {

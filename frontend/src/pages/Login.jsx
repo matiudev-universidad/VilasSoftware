@@ -138,7 +138,20 @@ export default function Login() {
           }}
         />
       )}
-      {recuperar && <RecuperarPassword correoInicial={email.trim()} onClose={() => setRecuperar(false)} />}
+      {recuperar && (
+        <RecuperarPassword
+          correoInicial={email.trim()}
+          onClose={(correoListo) => {
+            setRecuperar(false)
+            if (correoListo) {
+              // Contraseña cambiada: vuelve al login con el correo listo para entrar
+              setEmail(correoListo)
+              setError('')
+              toast('Contraseña actualizada. Inicia sesión con la nueva.')
+            }
+          }}
+        />
+      )}
     </section>
   )
 }

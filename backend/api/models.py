@@ -131,6 +131,10 @@ class Insumo(models.Model):
     nombre = models.CharField(max_length=120)
     stock = models.FloatField(default=0)
     unidad = models.CharField(max_length=10)
+    stock_completo = models.FloatField(
+        null=True, blank=True,
+        help_text="Stock con la bodega llena. Vacío = valor por defecto según la unidad (reglas.STOCK_COMPLETO_POR_UNIDAD)",
+    )
 
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(stock__gte=0), name="insumo_stock_no_negativo")]
@@ -145,6 +149,10 @@ class Mantencion(models.Model):
     fecha = models.DateField()
     tipo = models.CharField(max_length=40, help_text="Ej: Preventiva 250 h, Correctiva")
     valor = models.FloatField(help_text="Lectura al momento de la mantención")
+    programada = models.FloatField(
+        null=True, blank=True,
+        help_text="Lectura a la que tocaba la mantención. Si se hizo después, es Correctiva",
+    )
     responsable = models.CharField(max_length=120, blank=True, help_text="Taller o técnico que la ejecutó")
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="mantenciones",
@@ -328,9 +336,14 @@ class Auditoria(models.Model):
 
 
 class CodigoVerificacion(models.Model):
-    """Código de un solo uso que se envía al correo para completar el inicio de sesión.
-    Solo se guarda su HMAC-SHA256 (nunca el código en texto plano)."""
+    """Código de un solo uso que se envía al correo para completar el inicio de sesión
+    o para recuperar la contraseña. Solo se guarda su HMAC-SHA256 (nunca el código en texto plano)."""
 
+    class Proposito(models.TextChoices):
+        LOGIN = "login", "Inicio de sesión"
+        RECUPERAR = "recuperar", "Recuperar contraseña"
+
+    proposito = models.CharField(max_length=10, choices=Proposito.choices, default=Proposito.LOGIN)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="codigos_verificacion")
     codigo_hash = models.CharField(max_length=64)
     creado = models.DateTimeField()

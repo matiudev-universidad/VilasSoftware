@@ -63,3 +63,33 @@
 .codigo-pie .link-btn:disabled { opacity: .5; cursor: default; text-decoration: none; }
 .codigo-pie .link-btn:disabled:hover { color: var(--muted); }
 .txt-rojo { color: var(--red); font-weight: 600; }
+
+/* Estado "Sin lectura" (gris) y "Operativa" en tablas y KPIs */
+tr.row-gris td:first-child { box-shadow: inset 5px 0 0 0 var(--muted); }
+.restante.verde { color: var(--green); }
+.kpi.gris .k-value { color: var(--muted); }
+.kpi.gris .segments { color: var(--muted); }
+.kpi-link.gris.selected { color: var(--muted); }
+.kpis-6 { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 1300px) {
+  .kpis-6 { grid-template-columns: repeat(3, 1fr); }
+  .kpis-6 .kpi { border-bottom: 1px solid var(--line-2); }
+  .kpis-6 .kpi:nth-child(3n) { border-right: 0; }
+}
+@media (max-width: 800px) {
+  .kpis-6 { grid-template-columns: repeat(2, 1fr); }
+  .kpis-6 .kpi:nth-child(n) { border-right: 1px solid var(--line-2); }
+  .kpis-6 .kpi:nth-child(2n) { border-right: 0; }
+}
+
+/* Tipo de mantención: preventiva (a tiempo) o correctiva (pasada de la lectura programada) */
+.tipo-mant { display: inline-flex; flex-direction: column; gap: 2px; }
+.tipo-mant .dif { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.tipo-mant.correctiva b { color: var(--red); }
+.tipo-mant.correctiva .dif { color: var(--red); }
+.tipo-mant.preventiva .dif { color: var(--green); }
+
+/* Stock de insumos: barra contra el stock completo y marca del límite crítico */
+.stock-bar { position: relative; }
+.stock-bar .limite { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--orange); }
+

@@ -123,7 +123,7 @@ export function ComboInsumos({ insumos, value, onChange }) {
             {vista.length ? (
               vista.map((i, n) => {
                 const sel = i.codigo === value
-                const nivel = i.stock === 0 ? 'rojo' : i.stock <= 2 ? 'amarillo' : ''
+                const nivel = i.estado.color === 'verde' ? '' : i.estado.color // Sin stock / Stock crítico
                 return (
                   <li
                     key={i.codigo}

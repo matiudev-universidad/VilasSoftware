@@ -39,14 +39,15 @@ DESTINOS = [
     {"nombre": "Alto Hospicio", "tipo": "Obra urbana", "lat": -20.27, "lng": -70.10},
 ]
 
+# stock_completo: stock con la bodega llena. Se consumió más de 1/3 → "Stock crítico" (reglas.estado_insumo)
 INSUMOS = [
-    {"codigo": "ACE-15W40", "nombre": "Aceite motor Total Rubia TIR 7400 15W40", "stock": 66, "unidad": "L"},
-    {"codigo": "FIL-971635", "nombre": "Filtro aceite de motor 02/971635", "stock": 4, "unidad": "un"},
-    {"codigo": "FIL-971620", "nombre": "Filtro combustible 02/971620", "stock": 2, "unidad": "un"},
-    {"codigo": "FIL-971664", "nombre": "Filtro de aire exterior 02/971664", "stock": 0, "unidad": "un"},
-    {"codigo": "FIL-AIRINT", "nombre": "Filtro de aire interior", "stock": 3, "unidad": "un"},
-    {"codigo": "REF-SUPRA", "nombre": "Refrigerante Coolelf Auto Supra -37 °C", "stock": 40, "unidad": "L"},
-    {"codigo": "HID-ISO68", "nombre": "Aceite hidráulico ISO 68", "stock": 120, "unidad": "L"},
-    {"codigo": "COR-G45QX", "nombre": "Correa ventilador JCB G45QX", "stock": 1, "unidad": "un"},
-    {"codigo": "ADH-MANT", "nombre": "Logo adhesivo mantención", "stock": 50, "unidad": "un"},
+    {"codigo": "ACE-15W40", "nombre": "Aceite motor Total Rubia TIR 7400 15W40", "stock": 66, "unidad": "L", "stock_completo": 200},
+    {"codigo": "FIL-971635", "nombre": "Filtro aceite de motor 02/971635", "stock": 4, "unidad": "un", "stock_completo": 6},
+    {"codigo": "FIL-971620", "nombre": "Filtro combustible 02/971620", "stock": 2, "unidad": "un", "stock_completo": 6},
+    {"codigo": "FIL-971664", "nombre": "Filtro de aire exterior 02/971664", "stock": 0, "unidad": "un", "stock_completo": 6},
+    {"codigo": "FIL-AIRINT", "nombre": "Filtro de aire interior", "stock": 3, "unidad": "un", "stock_completo": 4},
+    {"codigo": "REF-SUPRA", "nombre": "Refrigerante Coolelf Auto Supra -37 °C", "stock": 40, "unidad": "L", "stock_completo": 60},
+    {"codigo": "HID-ISO68", "nombre": "Aceite hidráulico ISO 68", "stock": 120, "unidad": "L", "stock_completo": 150},
+    {"codigo": "COR-G45QX", "nombre": "Correa ventilador JCB G45QX", "stock": 1, "unidad": "un", "stock_completo": 2},
+    {"codigo": "ADH-MANT", "nombre": "Logo adhesivo mantención", "stock": 50, "unidad": "un", "stock_completo": 60},
 ]

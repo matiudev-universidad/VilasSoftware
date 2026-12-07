@@ -5,7 +5,7 @@ import { ModalEquipo } from '../components/equipos/ModalEquipo'
 import {
   BotonLimpiar, Button, Empty, Icon, IconoTipo, Num, PageHead, Pager, Status, useConfirmar, usePaginacion, useToast,
 } from '../components/ui'
-import { compararCodigo, ORDEN_ESTADO, unidad } from '../lib/formato'
+import { ESTADOS_EQUIPO, ORDEN_ESTADO, compararCodigo, unidad } from '../lib/formato'
 import { guardar, recordar } from '../lib/memoria'
 import { catalogos, equiposApi, useConsulta } from '../services'
 
@@ -23,13 +23,7 @@ const COMPARAR = {
   estado: (a, b) => ORDEN_ESTADO[a.estado.color] - ORDEN_ESTADO[b.estado.color],
 }
 
-const ESTADOS = [
-  { v: '', t: 'Todos los estados' },
-  { v: 'verde', t: 'Operativo' },
-  { v: 'amarillo', t: 'Próximo' },
-  { v: 'naranja', t: 'Crítico' },
-  { v: 'rojo', t: 'Vencido' },
-]
+const ESTADOS = [{ v: '', t: 'Todos los estados' }, ...ESTADOS_EQUIPO.map(([v, t]) => ({ v, t }))]
 
 /* Equipos (vEquipos() del prototipo) */
 export default function Equipos() {
@@ -176,7 +170,7 @@ export default function Equipos() {
                 {th('categoria', 'Cat.')}
                 {th('destino', 'Destino')}
                 {th('lectura', 'Lectura actual')}
-                {th('proxima', 'Lectura programada')}
+                {th('proxima', 'Próxima mantención')}
                 {th('estado', 'Estado')}
                 <th />
               </tr>

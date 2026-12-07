@@ -38,7 +38,7 @@ export default function Auditoria() {
           <table>
             <thead>
               <tr>
-                <th>Fecha</th>
+                <th>Fecha y hora</th>
                 <th>Usuario</th>
                 <th>Acción</th>
                 <th>Detalle</th>

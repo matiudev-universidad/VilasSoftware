@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { fecha, unidad } from '../../lib/formato'
+import { fecha, fmt, unidad } from '../../lib/formato'
 import { Empty, Num } from '../ui'
 
 /**
@@ -21,16 +21,20 @@ export function TablaMantenciones({ lista, equipos, conEquipo = false, th }) {
         <thead>
           <tr>
             {conEquipo && cab('equipo', 'Equipo')}
-            {cab('fecha', 'Fecha')}
-            {cab('ot', 'OT')}
-            {cab('tipo', 'Tipo')}
-            {cab('valor', 'Lectura')}
-            <th>Insumos</th>
+            {cab('fecha', 'Fecha mantención')}
+            {cab('ot', 'N° OT')}
+            {cab('tipo', 'Tipo de mantención')}
+            {cab('programada', 'Lectura programada')}
+            {cab('valor', 'Lectura al mantener')}
+            <th>Insumos usados</th>
           </tr>
         </thead>
         <tbody>
           {lista.map((m) => {
             const e = porId.get(m.equipoId)
+            const u = unidad(e?.unidad)
+            const correctiva = /^correctiva/i.test(m.tipo)
+            const dif = m.programada == null ? null : m.valor - m.programada
             return (
               <tr key={m.id}>
                 {conEquipo && (
@@ -45,8 +49,18 @@ export function TablaMantenciones({ lista, equipos, conEquipo = false, th }) {
                 )}
                 <td className="mono small">{fecha(m.fecha)}</td>
                 <td className="mono small">{m.ot}</td>
-                <td><b>{m.tipo}</b></td>
-                <td><Num valor={m.valor} unidad={unidad(e?.unidad)} /></td>
+                <td>
+                  <span className={`tipo-mant ${correctiva ? 'correctiva' : 'preventiva'}`}>
+                    <b>{m.tipo}</b>
+                    {dif != null && /^(preventiva|correctiva)/i.test(m.tipo) && (
+                      <span className="dif">
+                        {dif > 0 ? `pasada por ${fmt(dif)} ${u}` : dif < 0 ? `${fmt(-dif)} ${u} antes` : 'justo a tiempo'}
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td>{m.programada == null ? <span className="muted">—</span> : <Num valor={m.programada} unidad={u} />}</td>
+                <td><Num valor={m.valor} unidad={u} /></td>
                 <td className="small">
                   {m.insumos.length ? (
                     m.insumos.map((i, n) => (

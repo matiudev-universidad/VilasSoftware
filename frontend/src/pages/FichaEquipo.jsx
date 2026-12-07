@@ -160,8 +160,8 @@ export default function FichaEquipo() {
             <span style={{ width: `${s.progreso}%`, background: COLOR_VAR[s.color] }} />
           </div>
           <div className="meter-grid">
-            <div><span>Última mant.</span><b>{fmt(e.ultimaMantencion)}</b></div>
-            <div><span>Programada</span><b>{fmt(s.proxima)}</b></div>
+            <div><span>Lectura últ. mant.</span><b>{fmt(e.ultimaMantencion)}</b></div>
+            <div><span>Próx. mantención</span><b>{fmt(s.proxima)}</b></div>
             <div><span>Restante</span><b className={s.restante <= 0 ? 'rojo' : ''}>{signoRestante(s.restante)}</b></div>
           </div>
         </div>
@@ -185,7 +185,7 @@ export default function FichaEquipo() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Fecha</th><th>Valor</th><th>Origen</th><th>Registró</th></tr>
+                <tr><th>Fecha de lectura</th><th>Lectura</th><th>Origen</th><th>Registrado por</th></tr>
               </thead>
               <tbody>
                 {lects.length ? (

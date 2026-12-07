@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { TablaAlertas } from '../components/alertas/TablaAlertas'
 import { ModalLectura } from '../components/lecturas/ModalLectura'
 import { Button, Icon, PageHead, Segments, useRecordado } from '../components/ui'
-import { COLOR_VAR } from '../lib/formato'
+import { COLOR_VAR, ESTADOS_EQUIPO } from '../lib/formato'
 import { alertasApi, catalogos, dispositivosApi, equiposApi, useConsulta } from '../services'
 
 const dos = (n) => String(n).padStart(2, '0')
@@ -30,7 +30,7 @@ export default function Dashboard() {
   const offline = disp.filter((d) => d.estado === 'offline').length
   const enCola = disp.reduce((s, d) => s + d.cola.length, 0)
 
-  // Próximos y críticos (lo que viene, de lo más urgente a lo menos) · Vencidos (ya pasados o inconsistentes)
+  // Por vencer y críticas (lo que viene, de lo más urgente a lo menos) · Vencidas (ya pasadas)
   const proximos = alertas
     .filter((a) => a.tipo === 'mantencion' && (a.nivel === 'naranja' || a.nivel === 'amarillo'))
     .sort((a, b) => a.estado.restante - b.estado.restante)
@@ -53,12 +53,13 @@ export default function Dashboard() {
       </PageHead>
 
       {/* Cada KPI lleva a la lista de equipos filtrada por ese estado */}
-      <div className="kpis kpis-5">
+      <div className="kpis kpis-6">
         <Kpi clase="total" icono="truck" label="Total flota" valor={total} total={total} sub="equipos activos" />
-        <Kpi clase="verde" icono="checkCircle" label="Operativos" valor={n('verde')} total={total} sub="dentro del intervalo" />
-        <Kpi clase="amarillo" icono="clock" label="Próximos" valor={n('amarillo')} total={total} sub="en rango de aviso" />
-        <Kpi clase="naranja" icono="alert" label="Críticos" valor={n('naranja')} total={total} sub="a punto de vencer" />
-        <Kpi clase="rojo" icono="alert" label="Vencidos" valor={n('rojo')} total={total} sub="requieren acción" />
+        <Kpi clase="verde" icono="checkCircle" label="Operativas" valor={n('verde')} total={total} sub="dentro del intervalo" />
+        <Kpi clase="amarillo" icono="clock" label="Por vencer" valor={n('amarillo')} total={total} sub="en rango de aviso" />
+        <Kpi clase="naranja" icono="alert" label="Críticas" valor={n('naranja')} total={total} sub="a punto de vencer" />
+        <Kpi clase="rojo" icono="alert" label="Vencidas" valor={n('rojo')} total={total} sub="requieren acción" />
+        <Kpi clase="gris" icono="gauge" label="Sin lectura" valor={n('gris')} total={total} sub="sin lectura válida" />
       </div>
 
       <div className="grid-main">
@@ -71,14 +72,14 @@ export default function Dashboard() {
               </h2>
               <div className="chips">
                 <button type="button" className={`chip ${pestana === 'proximos' ? 'active' : ''}`} onClick={() => setPestana('proximos')}>
-                  Próximos y críticos<span className="n">{proximos.length}</span>
+                  Por vencer y críticas<span className="n">{proximos.length}</span>
                 </button>
                 <button type="button" className={`chip ${pestana === 'vencidos' ? 'active' : ''}`} onClick={() => setPestana('vencidos')}>
-                  Vencidos<span className="n">{vencidos.length}</span>
+                  Vencidas<span className="n">{vencidos.length}</span>
                 </button>
               </div>
             </div>
-            <Link to={`/alertas?nivel=${pestana === 'vencidos' ? 'rojo' : 'proximas'}`} className="btn btn-sm btn-ghost">
+            <Link to={`/alertas?nivel=${pestana === 'vencidos' ? 'rojo' : 'naranja'}`} className="btn btn-sm btn-ghost">
               Ver todas <Icon name="arrowRight" size={15} />
             </Link>
           </div>
@@ -97,10 +98,9 @@ export default function Dashboard() {
                 <FilaCategoria key={c.codigo} categoria={c} equipos={equipos.filter((e) => e.categoria === c.codigo)} />
               ))}
             <div className="legend">
-              <span><i style={{ background: 'var(--green)' }} />Operativo</span>
-              <span><i style={{ background: 'var(--yellow)' }} />Próximo</span>
-              <span><i style={{ background: 'var(--orange)' }} />Crítico</span>
-              <span><i style={{ background: 'var(--red)' }} />Vencido</span>
+              {ESTADOS_EQUIPO.map(([c, t]) => (
+                <span key={c}><i style={{ background: COLOR_VAR[c] }} />{t}</span>
+              ))}
             </div>
           </div>
 
@@ -177,10 +177,7 @@ function FilaCategoria({ categoria: c, equipos }) {
         <span className="mono small muted">{dos(equipos.length)} EQ</span>
       </div>
       <div className="stackbar">
-        {tramo('verde')}
-        {tramo('amarillo')}
-        {tramo('naranja')}
-        {tramo('rojo')}
+        {ESTADOS_EQUIPO.map(([c]) => <Fragment key={c}>{tramo(c)}</Fragment>)}
       </div>
     </div>
   )

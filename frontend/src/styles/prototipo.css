@@ -528,5 +528,6 @@ tr.row-link .btn { pointer-events: none; }
 .combo-stock { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: var(--green); }
 .combo-stock.amarillo { color: var(--yellow-text); }
 .combo-stock.rojo { color: var(--red); }
+.combo-stock.naranja { color: var(--orange-text); }
 .combo-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); min-height: 30px; }
 th.th-wrap { white-space: normal; min-width: 84px; line-height: 1.3; }

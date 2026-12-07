@@ -10,6 +10,10 @@ urlpatterns = [
     path("auth/verificar-codigo/", views.verificar_codigo),
     path("auth/reenviar-codigo/", views.reenviar_codigo),
     path("auth/logout/", views.logout_view),
+    path("auth/recuperar/", views.recuperar_password),
+    path("auth/recuperar/reenviar/", views.recuperar_reenviar),
+    path("auth/recuperar/verificar/", views.recuperar_verificar),
+    path("auth/recuperar/cambiar/", views.recuperar_cambiar),
     path("auth/cambiar-password/", views.cambiar_password),
     path("restablecer/", views.restablecer),
     # Catálogos
@@ -18,6 +22,7 @@ urlpatterns = [
     path("destinos/", views.destinos),
     path("base/", views.base),
     path("insumos/", views.insumos),
+    path("insumos/<str:codigo>/", views.insumo),
     path("auditoria/", views.auditoria),
     # Equipos, lecturas y mantenciones
     path("equipos/", views.equipos),

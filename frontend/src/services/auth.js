@@ -16,6 +16,16 @@ export const reenviarCodigo = () => api.post('/auth/reenviar-codigo/')
 
 export const logout = () => api.post('/auth/logout/')
 
+/* Recuperar contraseña (SIMULACIÓN: el código vuelve en la respuesta y se muestra como un correo).
+   1) recuperar(correo) → { correo, codigoSimulado, venceEn, reenviarEn }
+   2) validarCodigoRecuperacion(código) → habilita escribir la contraseña nueva por unos minutos
+   3) cambiarPasswordRecuperada(nueva, repetir) → no abre sesión: después se entra por el login
+   Error con status 409 = hay que partir de nuevo desde el correo. */
+export const recuperar = (email) => api.post('/auth/recuperar/', { email })
+export const reenviarCodigoRecuperacion = () => api.post('/auth/recuperar/reenviar/')
+export const validarCodigoRecuperacion = (codigo) => api.post('/auth/recuperar/verificar/', { codigo })
+export const cambiarPasswordRecuperada = (nueva, repetir) => api.post('/auth/recuperar/cambiar/', { nueva, repetir })
+
 /** Usuario con sesión activa (o null). También deja lista la cookie CSRF. */
 export async function usuarioActual() {
   try {
