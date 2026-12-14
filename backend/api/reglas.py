@@ -10,12 +10,14 @@ from .errores import ErrorNegocio
 PERMISOS = {
     "admin": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos", "crudEquipos",
               "gestionarAlertas", "reportes", "auditoria", "verDispositivos", "gestionarDispositivos", "restablecer",
-              "revisarSolicitudes", "gestionarOperadores"],
+              "verSolicitudes", "revisarSolicitudes", "gestionarOperadores", "verQR"],
     "encargada": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos", "crudEquipos",
-                  "gestionarAlertas", "reportes", "verDispositivos", "revisarSolicitudes", "gestionarOperadores"],
-    "asistente": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos"],
-    "ti": ["ver", "verDispositivos", "gestionarDispositivos", "auditoria"],
-    "practicante": ["ver"],
+                  "gestionarAlertas", "reportes", "verDispositivos", "verSolicitudes", "revisarSolicitudes",
+                  "gestionarOperadores", "verQR"],
+    # Ven las solicitudes de lectura por QR, pero no las aceptan, rechazan ni modifican.
+    # La asistente puede ver e imprimir el adhesivo QR, no generar uno nuevo.
+    "asistente": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos", "verSolicitudes", "verQR"],
+    "practicante": ["ver", "verSolicitudes"],
 }
 
 # ---------------- Contraseñas ----------------

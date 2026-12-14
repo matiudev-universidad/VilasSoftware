@@ -8,7 +8,7 @@ from datetime import timedelta
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.management import call_command
 from django.http import FileResponse
-from django.db.models import Prefetch
+from django.db.models import Count, Max, Prefetch, Q
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.decorators import api_view, authentication_classes, parser_classes, permission_classes
@@ -430,7 +430,7 @@ def qr_enviar(request, token):
 # ======================================================================
 @api_view(["GET"])
 def solicitudes(request):
-    logica.requiere(request.user, "revisarSolicitudes")
+    logica.requiere(request.user, "verSolicitudes")
     qs = SolicitudLectura.objects.select_related("equipo", "operador", "revisado_por")
     if request.query_params.get("estado"):
         qs = qs.filter(estado=request.query_params["estado"])
@@ -439,16 +439,22 @@ def solicitudes(request):
 
 @api_view(["GET"])
 def solicitudes_pendientes(request):
-    """Cantidad para el contador del menú (0 si el rol no revisa solicitudes)."""
-    if not logica.puede(request.user, "revisarSolicitudes"):
-        return Response({"pendientes": 0})
-    return Response({"pendientes": SolicitudLectura.objects.filter(estado="pendiente").count()})
+    """Contador del menú y "firma" de las solicitudes: la interfaz la consulta seguido y, si cambia
+    (llegó una nueva o alguien revisó una), vuelve a cargar los datos sin recargar la página."""
+    if not logica.puede(request.user, "verSolicitudes"):
+        return Response({"pendientes": 0, "ultima": 0, "firma": ""})
+
+    r = SolicitudLectura.objects.aggregate(
+        pendientes=Count("id", filter=Q(estado="pendiente")), ultima=Max("id"), revision=Max("fecha_revision"),
+    )
+    firma = f'{r["ultima"] or 0}:{r["pendientes"]}:{r["revision"].timestamp() if r["revision"] else 0}'
+    return Response({"pendientes": r["pendientes"], "ultima": r["ultima"] or 0, "firma": firma})
 
 
 @api_view(["GET"])
 def solicitud_foto(request, pk):
-    """La foto solo se entrega con sesión iniciada y permiso de revisión (no es un archivo público)."""
-    logica.requiere(request.user, "revisarSolicitudes")
+    """La foto solo se entrega con sesión iniciada y permiso para ver solicitudes (no es un archivo público)."""
+    logica.requiere(request.user, "verSolicitudes")
     s = lectura_qr.obtener_solicitud(pk)
     try:
         archivo = s.foto.open("rb")
@@ -477,7 +483,8 @@ def operadores(request):
     if request.method == "POST":
         return Response(serial.operador(lectura_qr.crear_operador(request.user, request.data)), status=201)
     logica.requiere(request.user, "gestionarOperadores")
-    return Response([serial.operador(o) for o in Operador.objects.all()])
+    qs = Operador.objects.annotate(enviadas=Count("solicitudes"), ultima_enviada=Max("solicitudes__fecha"))
+    return Response([serial.operador(o) for o in qs])
 
 
 @api_view(["PUT"])

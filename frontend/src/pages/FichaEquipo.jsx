@@ -75,7 +75,7 @@ export default function FichaEquipo() {
           <h1>Ficha de equipo</h1>
         </div>
         <div className="head-actions">
-          {puede('crudEquipos') && (
+          {puede('verQR') && (
             <Button icon="qr" onClick={() => setQr(true)}>Adhesivo QR</Button>
           )}
           {puede('registrarLectura') && (

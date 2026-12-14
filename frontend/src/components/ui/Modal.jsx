@@ -29,7 +29,9 @@ export function Modal({ titulo, onClose, footer, error, small = false, wide = fa
 
   useEffect(() => {
     const alTeclear = (e) => {
-      if (e.key === 'Escape') onClose()
+      // Con dos ventanas abiertas (ej. una confirmación encima), Escape cierra solo la de arriba
+      const fondos = document.querySelectorAll('.modal-bg')
+      if (e.key === 'Escape' && fondos[fondos.length - 1] === ref.current?.parentElement) onClose()
     }
     document.addEventListener('keydown', alTeclear)
     return () => document.removeEventListener('keydown', alTeclear)

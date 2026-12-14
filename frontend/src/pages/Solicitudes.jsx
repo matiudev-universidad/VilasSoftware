@@ -7,7 +7,7 @@ import {
   usePaginacion,
 } from '../components/ui'
 import { fecha, fmt, formatearRut, unidad } from '../lib/formato'
-import { solicitudesApi, useConsulta, useIntervalo } from '../services'
+import { solicitudesApi, useConsulta } from '../services'
 
 const VACIOS = { q: '', estado: 'pendiente', desde: '', hasta: '' }
 const PESTANAS = [['pendiente', 'Pendientes'], ['aceptada', 'Aceptadas'], ['rechazada', 'Rechazadas'], ['', 'Todas']]
@@ -17,9 +17,9 @@ const PESTANAS = [['pendiente', 'Pendientes'], ['aceptada', 'Aceptadas'], ['rech
 export default function Solicitudes() {
   const { puede } = useAuth()
   const [abierta, setAbierta] = useState(null)
-  // Se vuelve a consultar cada minuto: llegan solicitudes nuevas desde los teléfonos de los operadores
-  const minuto = useIntervalo(60_000)
-  const { datos: todas } = useConsulta(() => solicitudesApi.getSolicitudes(), [minuto])
+  const revisa = puede('revisarSolicitudes')
+  // Se vuelve a consultar sola cuando llega una solicitud nueva (VigilarSolicitudes en AppLayout)
+  const { datos: todas } = useConsulta(() => solicitudesApi.getSolicitudes())
 
   const f = useFiltros('solicitudes', VACIOS)
   const o = useOrden(
@@ -58,7 +58,9 @@ export default function Solicitudes() {
       <PageHead
         num="03 — Horómetros · Lecturas por QR"
         titulo="Solicitudes de lectura"
-        desc="Lecturas que enviaron los operadores escaneando el adhesivo QR de equipos sin telemetría. Revisa la foto y acepta, modifica o rechaza."
+        desc={puede('revisarSolicitudes')
+          ? 'Lecturas que enviaron los operadores escaneando el adhesivo QR de equipos sin telemetría. Revisa la foto y acepta, modifica o rechaza.'
+          : 'Lecturas que enviaron los operadores escaneando el adhesivo QR. Solo la Encargada de Planificación y el administrador pueden aceptarlas o rechazarlas.'}
       >
         {puede('gestionarOperadores') && (
           <Button as={Link} to="/operadores" icon="users">Operadores autorizados</Button>
@@ -154,8 +156,8 @@ export default function Solicitudes() {
                       <td><Status color={color}>{texto}</Status></td>
                       <td className="actions">
                         <span className="btn btn-sm">
-                          <Icon name={s.estado === 'pendiente' ? 'check' : 'eye'} size={15} />
-                          {s.estado === 'pendiente' ? 'Revisar' : 'Ver'}
+                          <Icon name={s.estado === 'pendiente' && revisa ? 'check' : 'eye'} size={15} />
+                          {s.estado === 'pendiente' && revisa ? 'Revisar' : 'Ver'}
                         </span>
                       </td>
                     </tr>

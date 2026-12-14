@@ -147,13 +147,13 @@ Inicia sesión en http://localhost:5173 con el **correo** de uno de estos usuari
 
 | Usuario | Correo | Rol | Qué puede hacer |
 |---|---|---|---|
-| Rodrigo Soto | `admin@vilasmotors.cl` | Administrador del sistema | Todo: equipos, lecturas, solicitudes de lectura por QR, operadores, mantenciones, alertas, reportes, dispositivos, auditoría y restablecer datos |
+| Rodrigo Soto | `admin@vilasmotors.cl` | Administrador del sistema (TI) | Todo: equipos, lecturas, solicitudes de lectura por QR, operadores, mantenciones, alertas, reportes, dispositivos, auditoría y restablecer datos |
 | James Ramírez | `james@vilasmotors.cl` | Encargada de Planificación | Equipos (crear, editar, dar de baja), lecturas, revisar solicitudes de lectura por QR, operadores autorizados, mantenciones, alertas, reportes y ver dispositivos |
-| Camila Rojas | `asistente@vilasmotors.cl` | Asistente de Planificación | Registrar y corregir lecturas, registrar mantenciones y ver insumos |
-| Marcelo Henríquez | `ti@vilasmotors.cl` | TI · Soporte de sistemas | Gestionar dispositivos IoT (ESP32 / GPS) y ver la auditoría |
-| Diego Muñoz | `practicante@vilasmotors.cl` | Practicante | Solo lectura |
+| Camila Rojas | `asistente@vilasmotors.cl` | Asistente de Planificación | Registrar y corregir lecturas, registrar mantenciones, ver insumos, ver las solicitudes de lectura por QR (sin aceptarlas ni rechazarlas) y ver e imprimir el adhesivo QR (sin generar uno nuevo) |
+| Diego Muñoz | `practicante@vilasmotors.cl` | Practicante | Solo lectura (incluye ver las solicitudes de lectura por QR) |
 
-Recomendamos entrar primero como **administrador** para recorrer todos los módulos.
+Recomendamos entrar primero como **administrador** para recorrer todos los módulos. El administrador es también
+el encargado de TI (dispositivos IoT y auditoría): ya no existe un rol TI aparte.
 
 **Verificación en dos pasos (código al correo)**
 
@@ -212,9 +212,11 @@ Cada insumo tiene un **stock completo** (bodega llena). **Sin stock** = 0 · **S
    tipo y patente de la máquina. Escribe su **RUT** y el sistema muestra su nombre (debe estar en
    **Operadores autorizados** y habilitado). Luego informa el horómetro y toma una **foto**.
    Si el equipo tiene un dispositivo de telemetría **en línea**, el formulario no se habilita (ya se mide solo).
-3. La lectura queda **pendiente** en **Solicitudes de lectura** (menú lateral, con contador). La Encargada de
-   Planificación o el administrador comparan la foto con el valor y pueden **aceptar**, **modificar** el valor
-   (con motivo) o **rechazar** (con motivo).
+3. La lectura queda **pendiente** en **Solicitudes de lectura** (menú lateral, con contador). La lista y el contador
+   **se actualizan solos** (se revisa cada 10 segundos) y aparece un aviso cuando llega una nueva: no hace falta
+   recargar la página. La Encargada de Planificación o el administrador comparan la foto con el valor y pueden
+   **aceptar**, **modificar** el valor (con motivo) o **rechazar** (con motivo); cada decisión se **confirma una
+   segunda vez**. La asistente y la practicante pueden ver las solicitudes, pero no decidir sobre ellas.
 4. Al aceptar, el sistema comprueba que el valor sea **coherente**: no puede haber avanzado más de lo posible en el
    tiempo transcurrido desde la última lectura (1 h por hora en horómetros, 120 km por hora en odómetros), ni ser
    más antiguo que otra lectura ya registrada. Un valor **menor** al actual se acepta solo como **corrección con
@@ -225,6 +227,11 @@ RUT de prueba habilitados: `15.234.876-2`, `17.892.345-5`, `12.765.432-8`, `18.4
 
 > En desarrollo el QR apunta a `http://localhost:5173`, así que solo abre en el mismo computador. Para probarlo
 > desde un celular usa la URL publicada en PythonAnywhere.
+
+**Patentes**
+
+Los equipos que no tenían patente recibieron una **patente simulada** con el formato chileno (4 consonantes y 2
+dígitos, ej. `RCSZ-64`), todas distintas. Se cargan al aplicar las migraciones y también al restablecer datos.
 
 **Panel de administración de Django**
 

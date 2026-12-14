@@ -193,7 +193,12 @@ def insumo(i):
 
 
 def operador(o):
-    return {"id": o.id, "rut": o.rut, "nombre": o.nombre, "activo": o.activo, "creado": fecha_hora(o.creado)}
+    return {
+        "id": o.id, "rut": o.rut, "nombre": o.nombre, "activo": o.activo, "creado": fecha_hora(o.creado),
+        # Con annotate (lista de operadores); al crear o editar uno no vienen
+        "enviadas": getattr(o, "enviadas", None),
+        "ultimaEnviada": fecha_hora(getattr(o, "ultima_enviada", None)),
+    }
 
 
 def solicitud(s):

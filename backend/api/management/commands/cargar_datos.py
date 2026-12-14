@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from api.datos import semilla
+from api.datos.patentes import asignar_patentes
 from api.datos.historial import clasificar_historial
 from api.models import (
     Auditoria, BloqueoLogin, Categoria, CodigoVerificacion, Destino, Dispositivo, Equipo, EstadoSync, GestionAlerta,
@@ -118,7 +119,8 @@ class Command(BaseCommand):
                 MantencionInsumo(mantencion=mant, insumo_id=i["codigo"], cantidad=i["cantidad"])
                 for i in m["insumos"]
             )
-        clasificar_historial(Mantencion)  # lectura programada y Preventiva/Correctiva de cada una
+        clasificar_historial(Mantencion)
+        asignar_patentes(Equipo)  # patentes simuladas para los equipos que no tienen  # lectura programada y Preventiva/Correctiva de cada una
 
         Dispositivo.objects.bulk_create(
             Dispositivo(

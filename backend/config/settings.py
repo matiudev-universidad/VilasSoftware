@@ -90,6 +90,10 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # Varias escrituras a la vez (ej. un operador envía una lectura por QR mientras corre la
+        # sincronización de telemetría): cada transacción toma el bloqueo de escritura al empezar
+        # y, si está ocupado, espera hasta 20 s en vez de fallar con "database is locked".
+        "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
     }
 }
 

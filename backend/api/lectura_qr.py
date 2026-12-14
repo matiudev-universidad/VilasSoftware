@@ -282,7 +282,8 @@ def editar_operador(usuario, operador_id, d):
 
 # ---------------- Adhesivo QR del equipo ----------------
 def token_qr(usuario, equipo_id, regenerar=False):
-    requiere(usuario, "crudEquipos")
+    """Ver e imprimir: verQR (incluye a la asistente). Generar uno nuevo: solo quien administra equipos."""
+    requiere(usuario, "crudEquipos" if regenerar else "verQR")
     eq = obtener_equipo(equipo_id)
     if regenerar:
         eq.qr_token = nuevo_token_qr()

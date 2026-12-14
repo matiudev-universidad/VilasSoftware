@@ -33,10 +33,9 @@ class Perfil(models.Model):
     """Rol del usuario dentro del sistema (RBAC). El login y la contraseña los maneja Django."""
 
     class Rol(models.TextChoices):
-        ADMIN = "admin", "Administrador del sistema"
+        ADMIN = "admin", "Administrador del sistema (TI)"
         ENCARGADA = "encargada", "Encargada de Planificación"
         ASISTENTE = "asistente", "Asistente de Planificación"
-        TI = "ti", "TI · Soporte de sistemas"
         PRACTICANTE = "practicante", "Practicante (solo lectura)"
 
     usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="perfil")

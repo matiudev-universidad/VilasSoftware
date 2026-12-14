@@ -245,3 +245,73 @@ class LecturaQRTests(TestCase):
     def test_limite_de_envios(self):
         codigos = [self.enviar(self.eq.horometro + 1).status_code for _ in range(7)]
         self.assertEqual(codigos[-1], 429)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="vilas-media-"))
+class PermisosYDatosTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_datos", verbosity=0)
+
+    def setUp(self):
+        cache.clear()
+
+    def entrar(self, rol):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.get(perfil__rol=rol))
+
+    def test_sin_rol_ti(self):
+        from django.contrib.auth import get_user_model
+
+        from .reglas import PERMISOS
+
+        self.assertNotIn("ti", PERMISOS)
+        self.assertFalse(get_user_model().objects.filter(username="ti@vilasmotors.cl").exists())
+        # El administrador hace lo que hacía TI
+        self.assertTrue({"verDispositivos", "gestionarDispositivos", "auditoria"} <= set(PERMISOS["admin"]))
+
+    def test_todos_los_equipos_con_patente_distinta(self):
+        from .models import Equipo
+
+        self.assertFalse(Equipo.objects.filter(patente__in=["", "—"]).exists())
+        self.assertEqual(Equipo.objects.values("patente").distinct().count(), Equipo.objects.count())
+
+    def test_asistente_y_practicante_solo_ven_solicitudes(self):
+        from .models import Equipo
+
+        eq = Equipo.objects.filter(activo=True).exclude(dispositivos__estado="online").first()
+        foto = SimpleUploadedFile("h.jpg", JPEG, content_type="image/jpeg")
+        sid = self.client.post(f"/api/qr/{eq.qr_token}/lectura/",
+                               {"rut": "15234876-2", "valor": eq.horometro + 1, "foto": foto}).json()["id"]
+        for rol in ("asistente", "practicante"):
+            self.entrar(rol)
+            self.assertEqual(self.client.get("/api/solicitudes/").status_code, 200)
+            self.assertEqual(self.client.get(f"/api/solicitudes/{sid}/foto/").status_code, 200)
+            self.assertEqual(self.client.get("/api/solicitudes/pendientes/").json()["pendientes"], 1)
+            for accion in ("aceptar", "rechazar"):
+                r = self.client.post(f"/api/solicitudes/{sid}/{accion}/", {"motivo": "x"}, content_type="application/json")
+                self.assertEqual(r.status_code, 403)
+
+    def test_qr_asistente_ve_pero_no_regenera(self):
+        from .models import Equipo
+
+        eq = Equipo.objects.first()
+        self.entrar("asistente")
+        self.assertEqual(self.client.get(f"/api/equipos/{eq.id}/qr/").json()["token"], eq.qr_token)
+        self.assertEqual(self.client.post(f"/api/equipos/{eq.id}/qr/").status_code, 403)
+        self.entrar("practicante")
+        self.assertEqual(self.client.get(f"/api/equipos/{eq.id}/qr/").status_code, 403)
+        self.entrar("encargada")
+        nuevo = self.client.post(f"/api/equipos/{eq.id}/qr/").json()["token"]
+        self.assertNotEqual(nuevo, eq.qr_token)
+
+    def test_firma_cambia_con_solicitud_nueva(self):
+        from .models import Equipo
+
+        self.entrar("encargada")
+        antes = self.client.get("/api/solicitudes/pendientes/").json()["firma"]
+        eq = Equipo.objects.filter(activo=True).exclude(dispositivos__estado="online").first()
+        foto = SimpleUploadedFile("h.jpg", JPEG, content_type="image/jpeg")
+        self.client.post(f"/api/qr/{eq.qr_token}/lectura/", {"rut": "15234876-2", "valor": eq.horometro + 1, "foto": foto})
+        self.assertNotEqual(self.client.get("/api/solicitudes/pendientes/").json()["firma"], antes)

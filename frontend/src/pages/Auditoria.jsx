@@ -1,36 +1,117 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, Empty, Icon, Modal, PageHead, Pager, usePaginacion, useRecordado } from '../components/ui'
+import {
+  BotonLimpiar, Button, Campo, Empty, Icon, Modal, PageHead, Pager, SelectOrden, compararTexto, useFiltros, useOrden,
+  usePaginacion,
+} from '../components/ui'
 import { fecha, fmt } from '../lib/formato'
 import { catalogos, equiposApi, useConsulta } from '../services'
 
-/* Auditoría: quién hizo cada cambio y cuándo (vAuditoria() del prototipo) */
+const VACIOS = { q: '', usuario: '', accion: '', desde: '', hasta: '' }
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const haceDias = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return iso(d)
+}
+/* Períodos rápidos: ponen "Desde" y "Hasta" con un clic */
+const PERIODOS = [
+  ['Hoy', () => ({ desde: iso(new Date()), hasta: '' })],
+  ['7 días', () => ({ desde: haceDias(7), hasta: '' })],
+  ['30 días', () => ({ desde: haceDias(30), hasta: '' })],
+]
+
+/* Auditoría: quién hizo cada cambio y cuándo, con filtros por usuario, acción, texto y fechas */
 export default function Auditoria() {
-  const [filtro, setFiltro] = useRecordado('auditoria:filtro', '')
   const [abierto, setAbierto] = useState(null)
   const { datos: todos } = useConsulta(() => catalogos.getAuditoria())
 
-  const q = filtro.toLowerCase()
-  const lista = (todos || []).filter((a) => !q || `${a.usuario}${a.accion}${a.detalle}`.toLowerCase().includes(q))
-  const pag = usePaginacion('auditoria', lista)
+  const f = useFiltros('auditoria', VACIOS)
+  const o = useOrden(
+    'auditoria',
+    {
+      fecha: (a, b) => compararTexto(a.fecha, b.fecha),
+      usuario: (a, b) => compararTexto(a.usuario, b.usuario),
+      accion: (a, b) => compararTexto(a.accion, b.accion),
+    },
+    { col: 'fecha', asc: false },
+  )
+
+  const { q, usuario, accion, desde, hasta } = f.filtros
+  const t = q.trim().toLowerCase()
+  const lista = o.aplicar(
+    (todos || []).filter(
+      (a) =>
+        (!t || `${a.usuario} ${a.accion} ${a.detalle}`.toLowerCase().includes(t)) &&
+        (!usuario || a.usuario === usuario) &&
+        (!accion || a.accion === accion) &&
+        (!desde || a.fecha.slice(0, 10) >= desde) &&
+        (!hasta || a.fecha.slice(0, 10) <= hasta),
+    ),
+  )
+  const pag = usePaginacion('auditoria', lista, JSON.stringify(f.filtros) + o.firma)
 
   if (!todos) return null
 
-  const buscar = (texto) => {
-    setFiltro(texto)
-    pag.reiniciar()
-  }
+  const usuarios = [...new Set(todos.map((a) => a.usuario))].sort(compararTexto)
+  const acciones = [...new Set(todos.map((a) => a.accion))].sort(compararTexto)
+  const periodoActivo = PERIODOS.find(([, p]) => {
+    const v = p()
+    return v.desde === desde && v.hasta === hasta
+  })?.[0]
 
   return (
     <>
       <PageHead num="09 — Trazabilidad" titulo="Auditoría" desc="Quién hizo cada cambio y cuándo. Las correcciones guardan el valor anterior." />
       <div className="panel">
         <div className="panel-head">
-          <div className="filters">
-            <div className="input-icon">
-              <span className="i"><Icon name="search" size={16} /></span>
-              <input placeholder="Usuario, acción o equipo…" value={filtro} onChange={(e) => buscar(e.target.value)} />
-            </div>
+          <div className="filters con-etiquetas">
+            <Campo etiqueta="Buscar">
+              <div className="input-icon">
+                <span className="i"><Icon name="search" size={16} /></span>
+                <input placeholder="Texto, equipo o RUT…" value={q} onChange={(e) => f.set('q', e.target.value)} />
+              </div>
+            </Campo>
+            <Campo etiqueta="Usuario">
+              <select value={usuario} onChange={(e) => f.set('usuario', e.target.value)}>
+                <option value="">Todos</option>
+                {usuarios.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Acción">
+              <select value={accion} onChange={(e) => f.set('accion', e.target.value)}>
+                <option value="">Todas</option>
+                {acciones.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Desde">
+              <input type="date" value={desde} max={hasta || undefined} onChange={(e) => f.set('desde', e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Hasta">
+              <input type="date" value={hasta} min={desde || undefined} onChange={(e) => f.set('hasta', e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Período rápido">
+              <div className="chips periodos">
+                {PERIODOS.map(([texto, p]) => (
+                  <button key={texto} type="button" className={`chip ${periodoActivo === texto ? 'active' : ''}`} onClick={() => f.cambiar(p())}>
+                    {texto}
+                  </button>
+                ))}
+              </div>
+            </Campo>
+            <Campo etiqueta="Orden">
+              <SelectOrden
+                orden={o}
+                opciones={[
+                  ['fecha', false, 'más recientes'],
+                  ['fecha', true, 'más antiguos'],
+                  ['usuario', true, 'usuario'],
+                  ['accion', true, 'acción'],
+                ]}
+              />
+            </Campo>
+            <BotonLimpiar hay={f.hay} onClick={f.limpiar} />
           </div>
           <span className="mono small muted">{String(lista.length).padStart(2, '0')} EVENTOS</span>
         </div>
@@ -38,9 +119,9 @@ export default function Auditoria() {
           <table>
             <thead>
               <tr>
-                <th>Fecha y hora</th>
-                <th>Usuario</th>
-                <th>Acción</th>
+                {o.th('fecha', 'Fecha y hora')}
+                {o.th('usuario', 'Usuario')}
+                {o.th('accion', 'Acción')}
                 <th>Detalle</th>
                 <th />
               </tr>
@@ -71,7 +152,7 @@ export default function Auditoria() {
               ) : (
                 <tr>
                   <td colSpan={5}>
-                    <Empty icon="search" size={28}>No hay eventos que coincidan con la búsqueda.</Empty>
+                    <Empty icon="search" size={28}>No hay eventos que coincidan con los filtros.</Empty>
                   </td>
                 </tr>
               )}

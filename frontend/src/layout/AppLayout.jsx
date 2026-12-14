@@ -1,11 +1,12 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { Button, Icon, IconButton, useConfirmar, useToast } from '../components/ui'
 import { CambiarPassword } from '../components/sesion/CambiarPassword'
 import { SincronizacionAuto } from '../components/telemetria/Sincronizacion'
 import { iniciales } from '../lib/formato'
-import { alertasApi, auth, catalogos, solicitudesApi, useConsulta, useIntervalo } from '../services'
+import { alertasApi, auth, catalogos, solicitudesApi, useConsulta } from '../services'
+import { notificarCambio } from '../services/cambios'
 import { NAV, NOMBRE_RUTA } from './navegacion'
 
 /* Estructura de la app con sesión iniciada: barra lateral + barra superior + contenido.
@@ -58,8 +59,51 @@ export default function AppLayout() {
 
       {cambiarPass && <CambiarPassword onClose={() => setCambiarPass(false)} />}
       <SincronizacionAuto />
+      {puede('verSolicitudes') && <VigilarSolicitudes />}
     </section>
   )
+}
+
+/* ---------------- Solicitudes de lectura por QR ----------------
+   Los operadores envían lecturas desde sus teléfonos: cada 10 s se consulta una "firma" liviana
+   de las solicitudes. Si cambió (llegó una nueva o alguien revisó una), todas las vistas abiertas
+   vuelven a cargar sus datos, sin tener que recargar la página. */
+const CADA_MS = 10_000
+
+function VigilarSolicitudes() {
+  const toast = useToast()
+  const previa = useRef(null)
+
+  useEffect(() => {
+    let vigente = true
+    const revisar = async () => {
+      if (document.hidden) return
+      try {
+        const r = await solicitudesApi.getPendientes()
+        if (!vigente) return
+        const antes = previa.current
+        previa.current = r
+        if (!antes || antes.firma === r.firma) return
+        notificarCambio()
+        if (r.ultima > antes.ultima) {
+          const n = r.pendientes - antes.pendientes
+          toast(n > 1 ? `Llegaron ${n} solicitudes de lectura nuevas` : 'Llegó una nueva solicitud de lectura')
+        }
+      } catch {
+        // sin conexión: se vuelve a intentar en la próxima vuelta
+      }
+    }
+    revisar()
+    const id = setInterval(revisar, CADA_MS)
+    document.addEventListener('visibilitychange', revisar)
+    return () => {
+      vigente = false
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', revisar)
+    }
+  }, [toast])
+
+  return null
 }
 
 /* ---------------- Menú lateral ---------------- */
@@ -67,9 +111,8 @@ function Menu({ puede }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const { datos: alertas } = useConsulta(() => alertasApi.getAlertas())
-  // Los operadores envían lecturas desde fuera: el contador se revisa cada minuto
-  const minuto = useIntervalo(60_000)
-  const { datos: solicitudes } = useConsulta(() => solicitudesApi.getPendientes(), [minuto])
+  // Se actualiza solo cuando llega una solicitud nueva (ver VigilarSolicitudes)
+  const { datos: solicitudes } = useConsulta(() => solicitudesApi.getPendientes())
   const badges = {
     // Equipos que requieren atención y nadie está gestionando (las operativas no cuentan)
     alertas: alertas ? alertas.filter((a) => a.nivel !== 'verde' && !a.gestion).length : 0,

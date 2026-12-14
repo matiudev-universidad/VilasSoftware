@@ -7,7 +7,7 @@ export const NAV = [
       { ruta: '/dashboard', texto: 'Panel de flota', icono: 'dashboard', permiso: 'ver' },
       { ruta: '/equipos', texto: 'Equipos', icono: 'truck', permiso: 'ver' },
       { ruta: '/telemetria', texto: 'Telemetría y horómetros', icono: 'gauge', permiso: 'ver' },
-      { ruta: '/solicitudes', texto: 'Solicitudes de lectura', icono: 'inbox', permiso: 'revisarSolicitudes', badge: 'solicitudes' },
+      { ruta: '/solicitudes', texto: 'Solicitudes de lectura', icono: 'inbox', permiso: 'verSolicitudes', badge: 'solicitudes' },
       { ruta: '/alertas', texto: 'Alertas', icono: 'bell', permiso: 'ver', badge: 'alertas' },
       { ruta: '/mantenciones', texto: 'Mantenciones', icono: 'wrench', permiso: 'ver' },
     ],

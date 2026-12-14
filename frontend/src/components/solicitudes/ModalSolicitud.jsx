@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../../auth/AuthContext'
 import { fecha, fmt, formatearRut, unidad } from '../../lib/formato'
 import { solicitudesApi } from '../../services'
-import { Button, Callout, Icon, Modal, Status, useToast } from '../ui'
+import { Button, Callout, Icon, Modal, Status, useConfirmar, useToast } from '../ui'
 
 export const ESTADOS_SOLICITUD = {
   pendiente: ['amarillo', 'Pendiente'],
@@ -17,11 +18,15 @@ export const delta = (n, u) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.
  * Revisión de una solicitud de lectura enviada por QR.
  * La Encargada compara la foto con el valor: acepta, acepta con el valor modificado (con motivo) o rechaza (con motivo).
  * Al aceptar, el servidor comprueba que el valor sea coherente con las lecturas anteriores antes de registrarlo.
+ * Cada decisión se confirma una segunda vez. Los roles que solo ven solicitudes (asistente, practicante) la abren en modo lectura.
  */
 export function ModalSolicitud({ solicitud: s, onClose }) {
   const toast = useToast()
+  const confirmar = useConfirmar()
+  const { puede } = useAuth()
   const u = unidad(s.unidad)
   const pendiente = s.estado === 'pendiente'
+  const revisa = pendiente && puede('revisarSolicitudes')
 
   const [valor, setValor] = useState(String(s.valor))
   const [motivo, setMotivo] = useState('')
@@ -43,6 +48,16 @@ export function ModalSolicitud({ solicitud: s, onClose }) {
     if (pideMotivo && !motivo.trim()) {
       return setError(modificada ? 'Indica el motivo de la modificación.' : 'Indica el motivo de la corrección.')
     }
+    const ok = await confirmar({
+      titulo: modificada ? 'Confirmar modificación' : 'Confirmar lectura',
+      mensaje: modificada
+        ? `¿Registrar ${fmt(numero)} ${u} en ${s.codigo} en lugar de los ${fmt(s.valor)} ${u} que declaró ${s.operador}? Motivo: ${motivo.trim()}`
+        : menor
+          ? `¿Registrar ${fmt(numero)} ${u} en ${s.codigo} como corrección? Es menor al horómetro actual (${fmt(s.horometroActual)} ${u}).`
+          : `¿Registrar ${fmt(numero)} ${u} en ${s.codigo}? El horómetro pasará de ${fmt(s.horometroActual)} a ${fmt(numero)} ${u}.`,
+      confirmar: modificada ? 'Sí, aceptar con cambios' : 'Sí, aceptar',
+    })
+    if (!ok) return
     setGuardando(true)
     try {
       const r = await solicitudesApi.aceptar(s.id, { valor: modificada ? numero : undefined, motivo: motivo.trim() })
@@ -66,6 +81,13 @@ export function ModalSolicitud({ solicitud: s, onClose }) {
   async function rechazar() {
     setError('')
     if (!motivo.trim()) return setError('Indica el motivo del rechazo.')
+    const ok = await confirmar({
+      titulo: 'Confirmar rechazo',
+      mensaje: `¿Rechazar la lectura de ${fmt(s.valor)} ${u} que envió ${s.operador} para ${s.codigo}? El horómetro no cambiará. Motivo: ${motivo.trim()}`,
+      confirmar: 'Sí, rechazar',
+      peligro: true,
+    })
+    if (!ok) return
     setGuardando(true)
     try {
       await solicitudesApi.rechazar(s.id, motivo.trim())
@@ -86,7 +108,7 @@ export function ModalSolicitud({ solicitud: s, onClose }) {
       onClose={onClose}
       error={error}
       footer={
-        pendiente ? (
+        revisa ? (
           <>
             <Button onClick={onClose}>Cancelar</Button>
             <Button variant="danger" icon="x" onClick={rechazar} disabled={guardando}>Rechazar</Button>
@@ -142,8 +164,13 @@ export function ModalSolicitud({ solicitud: s, onClose }) {
         </Callout>
       )}
 
+      {pendiente && !revisa && (
+        <Callout tipo="info" icon="eye">
+          Pendiente de revisión. Solo la Encargada de Planificación o el administrador pueden aceptarla, modificarla o rechazarla.
+        </Callout>
+      )}
       {pendiente ? (
-        <>
+        revisa && <>
           {cambioSistema && (
             <Callout tipo="warn" icon="alert">
               Desde el envío, el horómetro del sistema cambió a <b>{fmt(s.horometroActual)} {u}</b>.

@@ -59,7 +59,7 @@ export default function App() {
                     <Route path="dispositivos" element={<Dispositivos />} />
                     <Route path="dispositivos/:id" element={<FichaDispositivo />} />
                   </Route>
-                  <Route element={<ConPermiso permiso="revisarSolicitudes" />}>
+                  <Route element={<ConPermiso permiso="verSolicitudes" />}>
                     <Route path="solicitudes" element={<Solicitudes />} />
                   </Route>
                   <Route element={<ConPermiso permiso="gestionarOperadores" />}>

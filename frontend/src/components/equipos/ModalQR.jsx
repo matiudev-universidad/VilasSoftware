@@ -1,5 +1,6 @@
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
+import { useAuth } from '../../auth/AuthContext'
 import { solicitudesApi, useConsulta } from '../../services'
 import { Button, Callout, Modal, useConfirmar, useToast } from '../ui'
 
@@ -36,10 +37,13 @@ function imprimirAdhesivo(equipo, svg, url) {
 /**
  * Adhesivo QR del equipo: el operador lo escanea para enviar la lectura sin iniciar sesión.
  * El QR lleva un token aleatorio (no el código del equipo); se puede regenerar si el adhesivo se pierde.
+ * Verlo e imprimirlo: verQR (incluye a la asistente). Generar uno nuevo: solo quien administra equipos (crudEquipos).
  */
 export function ModalQR({ equipo, onClose }) {
   const toast = useToast()
   const confirmar = useConfirmar()
+  const { puede } = useAuth()
+  const regenera = puede('crudEquipos')
   const { datos } = useConsulta(() => solicitudesApi.getTokenQR(equipo.id), [equipo.id])
   const [svg, setSvg] = useState('')
   const url = datos ? solicitudesApi.urlLecturaQR(datos.token) : ''
@@ -73,7 +77,7 @@ export function ModalQR({ equipo, onClose }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" icon="refresh" onClick={regenerar} disabled={!datos}>Generar QR nuevo</Button>
+          {regenera && <Button variant="ghost" icon="refresh" onClick={regenerar} disabled={!datos}>Generar QR nuevo</Button>}
           <Button onClick={onClose}>Cerrar</Button>
           <Button
             variant="primary"
@@ -101,7 +105,9 @@ export function ModalQR({ equipo, onClose }) {
         </div>
       </div>
       <Callout tipo="info" icon="alert">
-        Si el adhesivo se pierde o se daña, usa <b>Generar QR nuevo</b>: el anterior deja de funcionar.
+        {regenera
+          ? <>Si el adhesivo se pierde o se daña, usa <b>Generar QR nuevo</b>: el anterior deja de funcionar.</>
+          : <>Si el adhesivo se pierde o se daña, pide a la Encargada de Planificación que genere uno nuevo (el anterior deja de funcionar).</>}
       </Callout>
     </Modal>
   )

@@ -1,24 +1,47 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
-  Button, Callout, Empty, Icon, Modal, Pager, Status, compararTexto, usePaginacion, useRecordado, useToast,
+  BotonLimpiar, Button, Callout, Campo, Empty, Icon, Modal, Pager, SelectOrden, Status, compararTexto, useFiltros, useOrden,
+  usePaginacion, useToast,
 } from '../components/ui'
-import { fecha, formatearRut, rutValido } from '../lib/formato'
+import { fecha, fmt, formatearRut, rutValido } from '../lib/formato'
 import { solicitudesApi, useConsulta } from '../services'
+
+const VACIOS = { q: '', estado: '', envios: '' }
+const ESTADOS = [['', 'Todos'], ['activo', 'Habilitados'], ['inactivo', 'Deshabilitados']]
+const soloRut = (t) => String(t).toLowerCase().replace(/[^0-9k]/g, '')
 
 /* Operadores de maquinaria autorizados a enviar lecturas por QR.
    No son usuarios del sistema: se identifican solo con su RUT, que debe estar aquí y habilitado. */
 export default function Operadores() {
-  const [filtro, setFiltro] = useRecordado('operadores:filtro', '')
   const [editando, setEditando] = useState(null) // {} = nuevo
   const { datos: todos } = useConsulta(() => solicitudesApi.getOperadores())
 
-  const t = filtro.trim().toLowerCase()
-  const tRut = t.replace(/[^0-9k]/g, '')
-  const lista = (todos || [])
-    .filter((op) => !t || op.nombre.toLowerCase().includes(t) || (tRut.length >= 3 && op.rut.toLowerCase().replace('-', '').includes(tRut)))
-    .sort((a, b) => b.activo - a.activo || compararTexto(a.nombre, b.nombre))
-  const pag = usePaginacion('operadores', lista, filtro)
+  const f = useFiltros('operadores', VACIOS)
+  const o = useOrden(
+    'operadores',
+    {
+      nombre: (a, b) => compararTexto(a.nombre, b.nombre),
+      rut: (a, b) => compararTexto(a.rut, b.rut),
+      estado: (a, b) => b.activo - a.activo,
+      enviadas: (a, b) => (a.enviadas ?? 0) - (b.enviadas ?? 0),
+      ultima: (a, b) => compararTexto(a.ultimaEnviada, b.ultimaEnviada),
+      creado: (a, b) => compararTexto(a.creado, b.creado),
+    },
+    { col: 'nombre', asc: true },
+  )
+
+  const { q, estado, envios } = f.filtros
+  const t = q.trim().toLowerCase()
+  const tRut = soloRut(t)
+  const porTexto = (todos || []).filter(
+    (op) =>
+      (!t || op.nombre.toLowerCase().includes(t) || (tRut.length >= 3 && soloRut(op.rut).includes(tRut))) &&
+      (!envios || (envios === 'con' ? op.enviadas > 0 : !op.enviadas)),
+  )
+  const cuenta = (e) => porTexto.filter((op) => !e || (e === 'activo') === op.activo).length
+  const lista = o.aplicar(porTexto.filter((op) => !estado || (estado === 'activo') === op.activo))
+  const pag = usePaginacion('operadores', lista, JSON.stringify(f.filtros) + o.firma)
 
   if (!todos) return null
 
@@ -39,11 +62,46 @@ export default function Operadores() {
 
       <div className="panel">
         <div className="panel-head">
-          <div className="filters">
-            <div className="input-icon">
-              <span className="i"><Icon name="search" size={16} /></span>
-              <input placeholder="Nombre o RUT…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-            </div>
+          <div className="filters con-etiquetas">
+            <Campo etiqueta="Estado">
+              <div className="chips periodos">
+                {ESTADOS.map(([valor, texto]) => (
+                  <button
+                    key={texto}
+                    type="button"
+                    className={`chip ${estado === valor ? 'active' : ''}`}
+                    onClick={() => f.set('estado', valor)}
+                  >
+                    {texto} <span className="n">{cuenta(valor)}</span>
+                  </button>
+                ))}
+              </div>
+            </Campo>
+            <Campo etiqueta="Buscar">
+              <div className="input-icon">
+                <span className="i"><Icon name="search" size={16} /></span>
+                <input placeholder="Nombre o RUT…" value={q} onChange={(e) => f.set('q', e.target.value)} />
+              </div>
+            </Campo>
+            <Campo etiqueta="Lecturas enviadas">
+              <select value={envios} onChange={(e) => f.set('envios', e.target.value)}>
+                <option value="">Todos</option>
+                <option value="con">Con lecturas enviadas</option>
+                <option value="sin">Sin lecturas enviadas</option>
+              </select>
+            </Campo>
+            <Campo etiqueta="Orden">
+              <SelectOrden
+                orden={o}
+                opciones={[
+                  ['nombre', true, 'nombre A → Z'],
+                  ['enviadas', false, 'más lecturas enviadas'],
+                  ['ultima', false, 'envío más reciente'],
+                  ['creado', false, 'agregados recientemente'],
+                ]}
+              />
+            </Campo>
+            <BotonLimpiar hay={f.hay} onClick={f.limpiar} />
           </div>
           <span className="mono small muted">{String(lista.length).padStart(2, '0')} OPERADORES</span>
         </div>
@@ -51,10 +109,12 @@ export default function Operadores() {
           <table>
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>RUT</th>
-                <th>Estado</th>
-                <th>Agregado</th>
+                {o.th('nombre', 'Nombre')}
+                {o.th('rut', 'RUT')}
+                {o.th('estado', 'Estado')}
+                {o.th('enviadas', 'Lecturas enviadas')}
+                {o.th('ultima', 'Último envío')}
+                {o.th('creado', 'Agregado')}
                 <th />
               </tr>
             </thead>
@@ -67,6 +127,8 @@ export default function Operadores() {
                     <td>
                       <Status color={op.activo ? 'verde' : 'gris'}>{op.activo ? 'Habilitado' : 'Deshabilitado'}</Status>
                     </td>
+                    <td className="mono">{fmt(op.enviadas ?? 0)}</td>
+                    <td className="mono small">{fecha(op.ultimaEnviada)}</td>
                     <td className="mono small">{fecha(op.creado)}</td>
                     <td className="actions">
                       <Button size="sm" icon="edit" iconSize={15} onClick={() => setEditando(op)}>Editar</Button>
@@ -75,8 +137,8 @@ export default function Operadores() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5}>
-                    <Empty icon="search" size={28}>No hay operadores que coincidan con la búsqueda.</Empty>
+                  <td colSpan={7}>
+                    <Empty icon="search" size={28}>No hay operadores que coincidan con los filtros.</Empty>
                   </td>
                 </tr>
               )}
