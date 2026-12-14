@@ -3,7 +3,7 @@ from django.contrib import admin
 
 from .models import (
     Auditoria, Categoria, CodigoVerificacion, Destino, Dispositivo, Equipo, GestionAlerta, Incidencia, Insumo, Lectura, LecturaPendiente,
-    Mantencion, MantencionInsumo, Perfil, Pluma, Telemetria,
+    Mantencion, MantencionInsumo, Operador, Perfil, Pluma, SolicitudLectura, Telemetria,
 )
 
 
@@ -90,3 +90,18 @@ class CodigoVerificacionAdmin(admin.ModelAdmin):
 
 admin.site.register([Incidencia, Telemetria, GestionAlerta])
 admin.site.site_header = "Vila's Motor · Administración"
+
+
+@admin.register(Operador)
+class OperadorAdmin(admin.ModelAdmin):
+    list_display = ("rut", "nombre", "activo")
+    list_filter = ("activo",)
+    search_fields = ("rut", "nombre")
+
+
+@admin.register(SolicitudLectura)
+class SolicitudLecturaAdmin(admin.ModelAdmin):
+    list_display = ("fecha", "equipo", "operador", "valor", "valor_anterior", "estado", "revisado_por")
+    list_filter = ("estado",)
+    search_fields = ("equipo__codigo", "operador__rut", "operador__nombre")
+    raw_id_fields = ("equipo", "operador", "lectura")

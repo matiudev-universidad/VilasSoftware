@@ -5,7 +5,7 @@ import { Button, Icon, IconButton, useConfirmar, useToast } from '../components/
 import { CambiarPassword } from '../components/sesion/CambiarPassword'
 import { SincronizacionAuto } from '../components/telemetria/Sincronizacion'
 import { iniciales } from '../lib/formato'
-import { alertasApi, auth, catalogos, useConsulta } from '../services'
+import { alertasApi, auth, catalogos, solicitudesApi, useConsulta, useIntervalo } from '../services'
 import { NAV, NOMBRE_RUTA } from './navegacion'
 
 /* Estructura de la app con sesión iniciada: barra lateral + barra superior + contenido.
@@ -67,8 +67,15 @@ function Menu({ puede }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const { datos: alertas } = useConsulta(() => alertasApi.getAlertas())
-  // Equipos que requieren atención y nadie está gestionando (las operativas no cuentan)
-  const badges = { alertas: alertas ? alertas.filter((a) => a.nivel !== 'verde' && !a.gestion).length : 0 }
+  // Los operadores envían lecturas desde fuera: el contador se revisa cada minuto
+  const minuto = useIntervalo(60_000)
+  const { datos: solicitudes } = useConsulta(() => solicitudesApi.getPendientes(), [minuto])
+  const badges = {
+    // Equipos que requieren atención y nadie está gestionando (las operativas no cuentan)
+    alertas: alertas ? alertas.filter((a) => a.nivel !== 'verde' && !a.gestion).length : 0,
+    // Lecturas por QR esperando revisión (0 si el rol no las revisa)
+    solicitudes: solicitudes?.pendientes ?? 0,
+  }
 
   // La ficha de equipo (/equipos/:id) marca "Telemetría" si se abrió desde ahí
   const activa = (ruta) => {

@@ -26,3 +26,16 @@ export function useConsulta(consulta, deps = []) {
 
   return estado
 }
+
+/**
+ * Número que sube cada `ms` milisegundos. Sirve como dependencia de useConsulta para volver
+ * a consultar datos que cambian desde fuera (ej. lecturas que envían los operadores por QR).
+ */
+export function useIntervalo(ms) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setN((x) => x + 1), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return n
+}

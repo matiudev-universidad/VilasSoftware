@@ -7,18 +7,21 @@ from datetime import timedelta
 
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.management import call_command
+from django.http import FileResponse
 from django.db.models import Prefetch
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, parser_classes, permission_classes
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import logica, serial, verificacion
+from . import lectura_qr, logica, serial, verificacion
 from .datos.semilla import BASE
 from .errores import ErrorNegocio
 from .models import (
     Auditoria, BloqueoLogin, Categoria, Destino, Dispositivo, Equipo, Insumo, Lectura, Mantencion, MantencionInsumo,
+    Operador, SolicitudLectura,
 )
 from .reglas import BLOQUEO_MINUTOS, MAX_INTENTOS, validar_password
 
@@ -392,3 +395,97 @@ def sincronizar(request):
 @api_view(["GET"])
 def estado_sync(request):
     return Response(logica.estado_sync())
+
+
+# ======================================================================
+# Lectura por QR — formulario público (sin sesión: el operador se identifica con su RUT)
+# ======================================================================
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def qr_equipo(request, token):
+    return Response(lectura_qr.datos_publicos(token))
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def qr_operador(request, token):
+    return Response(lectura_qr.identificar(token, request.data.get("rut"), lectura_qr.ip_de(request)))
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([MultiPartParser, FormParser])
+def qr_enviar(request, token):
+    r = lectura_qr.crear_solicitud(
+        token, request.data.get("rut"), request.data.get("valor"), request.FILES.get("foto"), lectura_qr.ip_de(request)
+    )
+    return Response(r, status=201)
+
+
+# ======================================================================
+# Solicitudes de lectura (revisión) y operadores autorizados
+# ======================================================================
+@api_view(["GET"])
+def solicitudes(request):
+    logica.requiere(request.user, "revisarSolicitudes")
+    qs = SolicitudLectura.objects.select_related("equipo", "operador", "revisado_por")
+    if request.query_params.get("estado"):
+        qs = qs.filter(estado=request.query_params["estado"])
+    return Response([serial.solicitud(s) for s in qs])
+
+
+@api_view(["GET"])
+def solicitudes_pendientes(request):
+    """Cantidad para el contador del menú (0 si el rol no revisa solicitudes)."""
+    if not logica.puede(request.user, "revisarSolicitudes"):
+        return Response({"pendientes": 0})
+    return Response({"pendientes": SolicitudLectura.objects.filter(estado="pendiente").count()})
+
+
+@api_view(["GET"])
+def solicitud_foto(request, pk):
+    """La foto solo se entrega con sesión iniciada y permiso de revisión (no es un archivo público)."""
+    logica.requiere(request.user, "revisarSolicitudes")
+    s = lectura_qr.obtener_solicitud(pk)
+    try:
+        archivo = s.foto.open("rb")
+    except FileNotFoundError:
+        raise lectura_qr.NoEncontrado("La foto ya no está disponible.")
+    ext = s.foto.name.rsplit(".", 1)[-1].lower()
+    r = FileResponse(archivo, content_type=lectura_qr.TIPOS.get(ext, "application/octet-stream"))
+    r["Cache-Control"] = "private, max-age=3600"
+    r["X-Content-Type-Options"] = "nosniff"
+    return r
+
+
+@api_view(["POST"])
+def solicitud_aceptar(request, pk):
+    return Response(lectura_qr.aceptar(request.user, pk, request.data.get("valor"), request.data.get("motivo")))
+
+
+@api_view(["POST"])
+def solicitud_rechazar(request, pk):
+    lectura_qr.rechazar(request.user, pk, request.data.get("motivo"))
+    return Response(status=204)
+
+
+@api_view(["GET", "POST"])
+def operadores(request):
+    if request.method == "POST":
+        return Response(serial.operador(lectura_qr.crear_operador(request.user, request.data)), status=201)
+    logica.requiere(request.user, "gestionarOperadores")
+    return Response([serial.operador(o) for o in Operador.objects.all()])
+
+
+@api_view(["PUT"])
+def operador(request, pk):
+    return Response(serial.operador(lectura_qr.editar_operador(request.user, pk, request.data)))
+
+
+@api_view(["GET", "POST"])
+def equipo_qr(request, pk):
+    """GET: token actual del adhesivo · POST: genera uno nuevo (el adhesivo anterior deja de funcionar)."""
+    return Response(lectura_qr.token_qr(request.user, pk, regenerar=request.method == "POST"))

@@ -14,6 +14,9 @@ import Insumos from './pages/Insumos'
 import Reportes from './pages/Reportes'
 import Telemetria from './pages/Telemetria'
 import Login from './pages/Login'
+import LecturaQR from './pages/LecturaQR'
+import Solicitudes from './pages/Solicitudes'
+import Operadores from './pages/Operadores'
 
 /* Solo deja pasar con sesión iniciada */
 function ConSesion() {
@@ -37,6 +40,8 @@ export default function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
+              {/* Público: el operador llega escaneando el adhesivo QR del equipo (sin iniciar sesión) */}
+              <Route path="/lectura/:token" element={<LecturaQR />} />
 
               <Route element={<ConSesion />}>
                 <Route element={<AppLayout />}>
@@ -53,6 +58,12 @@ export default function App() {
                   <Route element={<ConPermiso permiso="verDispositivos" />}>
                     <Route path="dispositivos" element={<Dispositivos />} />
                     <Route path="dispositivos/:id" element={<FichaDispositivo />} />
+                  </Route>
+                  <Route element={<ConPermiso permiso="revisarSolicitudes" />}>
+                    <Route path="solicitudes" element={<Solicitudes />} />
+                  </Route>
+                  <Route element={<ConPermiso permiso="gestionarOperadores" />}>
+                    <Route path="operadores" element={<Operadores />} />
                   </Route>
                   <Route element={<ConPermiso permiso="verInsumos" />}>
                     <Route path="insumos" element={<Insumos />} />

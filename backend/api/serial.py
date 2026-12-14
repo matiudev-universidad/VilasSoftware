@@ -190,3 +190,33 @@ def insumo(i):
         "stockCompletoPropio": i.stock_completo is not None,  # False = valor por defecto de la unidad
         "estado": {"color": color, "texto": texto},
     }
+
+
+def operador(o):
+    return {"id": o.id, "rut": o.rut, "nombre": o.nombre, "activo": o.activo, "creado": fecha_hora(o.creado)}
+
+
+def solicitud(s):
+    eq = s.equipo
+    return {
+        "id": s.id,
+        "equipoId": eq.id,
+        "codigo": eq.codigo,
+        "nombre": eq.nombre,
+        "tipo": eq.tipo,
+        "patente": eq.patente,
+        "unidad": eq.unidad,
+        "horometroActual": numero(eq.horometro),
+        "valor": numero(s.valor),
+        "valorAnterior": numero(s.valor_anterior),
+        "delta": numero(round(s.valor - s.valor_anterior, 2)),
+        "rut": s.operador.rut,
+        "operador": s.operador.nombre,
+        "fecha": fecha_hora(s.fecha),
+        "conTelemetria": s.con_telemetria,
+        "estado": s.estado,
+        "valorAprobado": numero(s.valor_aprobado),
+        "motivo": s.motivo or None,
+        "revisadoPor": nombre(s.revisado_por),
+        "fechaRevision": fecha_hora(s.fecha_revision),
+    }

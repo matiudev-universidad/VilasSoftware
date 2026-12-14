@@ -14,11 +14,19 @@ Normalización:
   (que también está en Lectura/Mantencion) para calcular el semáforo de 384 equipos sin recorrer el historial.
   Solo se actualizan dentro de la misma transacción que crea la lectura o la mantención (logica.py).
 """
+import secrets
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from .reglas import aviso_para
+
+
+def nuevo_token_qr():
+    """Token aleatorio del adhesivo QR del equipo (no se puede adivinar a partir del código)."""
+    return secrets.token_urlsafe(12)
 
 
 class Perfil(models.Model):
@@ -90,6 +98,10 @@ class Equipo(models.Model):
     lat = models.FloatField(null=True, blank=True)
     lng = models.FloatField(null=True, blank=True)
     ultima_ubicacion = models.DateTimeField(null=True, blank=True)
+    qr_token = models.CharField(
+        max_length=32, unique=True, default=nuevo_token_qr,
+        help_text="Va en la URL del adhesivo QR. Se regenera si el adhesivo se pierde o se filtra.",
+    )
 
     objects = EquipoManager()
 
@@ -185,12 +197,13 @@ class Lectura(models.Model):
         MANUAL = "manual", "Manual"
         ESP32 = "ESP32", "ESP32"
         GPS = "GPS", "GPS"
+        QR = "QR", "QR (operador)"
 
     equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name="lecturas")
     valor = models.FloatField()
     fecha = models.DateTimeField()
     origen = models.CharField(max_length=10, choices=Origen.choices, default=Origen.MANUAL)
-    # Quién la registró: un usuario (lectura manual) o un dispositivo (ESP32/GPS), nunca ambos
+    # Quién la registró: un usuario (lectura manual, o quien aprobó la solicitud QR) o un dispositivo (ESP32/GPS)
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="lecturas"
     )
@@ -207,12 +220,13 @@ class Lectura(models.Model):
             models.CheckConstraint(condition=Q(valor__gte=0), name="lectura_valor_no_negativo"),
             models.CheckConstraint(
                 condition=(Q(origen="manual", dispositivo__isnull=True)
-                           | (~Q(origen="manual") & Q(dispositivo__isnull=False, registrado_por__isnull=True))),
-                name="lectura_origen_coherente",
+                           | Q(origen="QR", dispositivo__isnull=True, registrado_por__isnull=False)
+                           | (Q(origen__in=["ESP32", "GPS"]) & Q(dispositivo__isnull=False, registrado_por__isnull=True))),
+                name="lectura_origen_coherente_v2",
             ),
             models.CheckConstraint(
-                condition=Q(es_correccion=False) | ~Q(motivo="") | ~Q(origen="manual"),
-                name="lectura_correccion_con_motivo",
+                condition=Q(es_correccion=False) | ~Q(motivo="") | Q(origen__in=["ESP32", "GPS"]),
+                name="lectura_correccion_con_motivo_v2",
             ),
         ]
         indexes = [
@@ -225,6 +239,9 @@ class Lectura(models.Model):
         """Nombre a mostrar: el ID del dispositivo o el nombre del usuario."""
         if self.dispositivo_id:
             return self.dispositivo.device_id
+        solicitud = getattr(self, "solicitud", None)
+        if self.origen == self.Origen.QR and solicitud:
+            return f"{solicitud.operador.nombre} (aprobó {self.registrado_por.get_full_name() or self.registrado_por.username})"
         u = self.registrado_por
         return (u.get_full_name() or u.username) if u else ""
 
@@ -363,3 +380,66 @@ class BloqueoLogin(models.Model):
     email = models.EmailField(unique=True)
     fallos = models.PositiveSmallIntegerField(default=0)
     hasta = models.DateTimeField(null=True, blank=True)
+
+
+class Operador(models.Model):
+    """Operador de maquinaria autorizado a enviar lecturas por QR. No es usuario del sistema:
+    se identifica solo con su RUT, que debe estar en esta lista y activo."""
+
+    rut = models.CharField(max_length=12, unique=True, help_text="Sin puntos y con guion: 12345678-9")
+    nombre = models.CharField(max_length=120)
+    activo = models.BooleanField(default=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name_plural = "operadores"
+
+    def __str__(self):
+        return f"{self.nombre} ({self.rut})"
+
+
+def ruta_foto(instancia, archivo):
+    """Nombre aleatorio (no se deduce de la máquina ni del operador); se conserva la extensión ya validada."""
+    ext = archivo.rsplit(".", 1)[-1].lower() if "." in archivo else "jpg"
+    return f"solicitudes/{timezone.now():%Y/%m}/{secrets.token_hex(12)}.{ext}"
+
+
+class SolicitudLectura(models.Model):
+    """Lectura enviada por un operador escaneando el QR del equipo. Queda pendiente hasta que
+    la Encargada de Planificación la acepta (se crea la Lectura) o la rechaza."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        ACEPTADA = "aceptada", "Aceptada"
+        RECHAZADA = "rechazada", "Rechazada"
+
+    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name="solicitudes")
+    operador = models.ForeignKey(Operador, on_delete=models.PROTECT, related_name="solicitudes")
+    valor = models.FloatField(help_text="Lo que declaró el operador")
+    valor_anterior = models.FloatField(help_text="Horómetro del sistema al momento del envío")
+    foto = models.FileField(upload_to=ruta_foto)
+    fecha = models.DateTimeField(help_text="Momento del envío (será la fecha de la lectura)")
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    con_telemetria = models.BooleanField(default=False, help_text="El equipo tenía un dispositivo vinculado al enviar")
+
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE)
+    valor_aprobado = models.FloatField(null=True, blank=True, help_text="Valor registrado (puede diferir si se modificó)")
+    motivo = models.TextField(blank=True, help_text="Motivo del rechazo, de la modificación o de la corrección")
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="solicitudes_revisadas"
+    )
+    fecha_revision = models.DateTimeField(null=True, blank=True)
+    lectura = models.OneToOneField(Lectura, on_delete=models.SET_NULL, null=True, blank=True, related_name="solicitud")
+
+    class Meta:
+        ordering = ["-fecha", "-id"]
+        verbose_name = "solicitud de lectura"
+        verbose_name_plural = "solicitudes de lectura"
+        constraints = [
+            models.CheckConstraint(condition=Q(valor__gte=0), name="solicitud_valor_no_negativo"),
+            models.CheckConstraint(
+                condition=~Q(estado="rechazada") | ~Q(motivo=""), name="solicitud_rechazo_con_motivo"
+            ),
+        ]
+        indexes = [models.Index(fields=["estado", "-fecha"], name="solicitud_estado_fecha_idx")]

@@ -28,6 +28,7 @@ urlpatterns = [
     path("equipos/", views.equipos),
     path("equipos/<int:pk>/", views.equipo),
     path("equipos/<int:pk>/lecturas/", views.lecturas),
+    path("equipos/<int:pk>/qr/", views.equipo_qr),
     path("incidencias/<int:pk>/resolver/", views.resolver_incidencia),
     path("mantenciones/", views.mantenciones),
     # Alertas
@@ -44,4 +45,16 @@ urlpatterns = [
     path("telemetria/", views.telemetria),
     path("telemetria/sincronizar/", views.sincronizar),
     path("telemetria/estado/", views.estado_sync),
+    # Lectura por QR: formulario público del operador
+    path("qr/<str:token>/", views.qr_equipo),
+    path("qr/<str:token>/operador/", views.qr_operador),
+    path("qr/<str:token>/lectura/", views.qr_enviar),
+    # Solicitudes de lectura y operadores autorizados
+    path("solicitudes/", views.solicitudes),
+    path("solicitudes/pendientes/", views.solicitudes_pendientes),
+    path("solicitudes/<int:pk>/foto/", views.solicitud_foto),
+    path("solicitudes/<int:pk>/aceptar/", views.solicitud_aceptar),
+    path("solicitudes/<int:pk>/rechazar/", views.solicitud_rechazar),
+    path("operadores/", views.operadores),
+    path("operadores/<int:pk>/", views.operador),
 ]

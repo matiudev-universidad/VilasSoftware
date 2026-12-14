@@ -5,9 +5,11 @@ Carga los datos iniciales en SQLite: usuarios, categorías, destinos, insumos y 
     python manage.py cargar_datos --reset   # borra todo y vuelve al estado inicial ("Restablecer datos")
 """
 import json
+import shutil
 from datetime import date, datetime
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -17,7 +19,8 @@ from api.datos import semilla
 from api.datos.historial import clasificar_historial
 from api.models import (
     Auditoria, BloqueoLogin, Categoria, CodigoVerificacion, Destino, Dispositivo, Equipo, EstadoSync, GestionAlerta,
-    Incidencia, Insumo, Lectura, LecturaPendiente, Mantencion, MantencionInsumo, Perfil, Pluma, Telemetria,
+    Incidencia, Insumo, Lectura, LecturaPendiente, Mantencion, MantencionInsumo, Operador, Perfil, Pluma,
+    SolicitudLectura, Telemetria,
 )
 
 FLOTA = Path(__file__).resolve().parents[2] / "datos" / "flota.json"
@@ -57,9 +60,11 @@ class Command(BaseCommand):
 
     def borrar_todo(self):
         # Orden: primero lo que apunta a otras tablas (las FK con PROTECT impiden borrar al revés)
-        for modelo in (Auditoria, BloqueoLogin, CodigoVerificacion, GestionAlerta, Incidencia, Telemetria, Lectura, LecturaPendiente,
-                       Dispositivo, MantencionInsumo, Mantencion, Pluma, Equipo, Insumo, Destino, Categoria, EstadoSync):
+        for modelo in (Auditoria, BloqueoLogin, CodigoVerificacion, GestionAlerta, Incidencia, Telemetria, SolicitudLectura,
+                       Operador, Lectura, LecturaPendiente, Dispositivo, MantencionInsumo, Mantencion, Pluma, Equipo, Insumo, Destino, Categoria, EstadoSync):
             modelo.objects.all().delete()
+        # Fotos de las solicitudes de lectura por QR (quedaron sin registro que las use)
+        shutil.rmtree(settings.MEDIA_ROOT / "solicitudes", ignore_errors=True)
 
     def cargar_usuarios(self, reset):
         User = get_user_model()
@@ -81,6 +86,7 @@ class Command(BaseCommand):
         Categoria.objects.bulk_create(Categoria(**c) for c in semilla.CATEGORIAS)
         Destino.objects.bulk_create(Destino(**d) for d in semilla.DESTINOS)
         Insumo.objects.bulk_create(Insumo(**i) for i in semilla.INSUMOS)
+        Operador.objects.bulk_create(Operador(**o) for o in semilla.OPERADORES)
 
     def cargar_flota(self, f):
         destinos = {d.nombre: d for d in Destino.objects.all()}

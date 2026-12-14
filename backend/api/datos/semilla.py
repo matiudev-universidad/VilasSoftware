@@ -51,3 +51,13 @@ INSUMOS = [
     {"codigo": "COR-G45QX", "nombre": "Correa ventilador JCB G45QX", "stock": 1, "unidad": "un", "stock_completo": 2},
     {"codigo": "ADH-MANT", "nombre": "Logo adhesivo mantención", "stock": 50, "unidad": "un", "stock_completo": 60},
 ]
+
+
+# Operadores de maquinaria autorizados a enviar lecturas por QR (se identifican solo con su RUT)
+OPERADORES = [
+    {"rut": "15234876-2", "nombre": "Luis Contreras Araya", "activo": True},
+    {"rut": "17892345-5", "nombre": "Pedro Muñoz Rojas", "activo": True},
+    {"rut": "12765432-8", "nombre": "Carlos Vega Torres", "activo": True},
+    {"rut": "18456789-K", "nombre": "Marcela Fuentes Díaz", "activo": True},
+    {"rut": "16543210-K", "nombre": "Jorge Castillo Pérez", "activo": False},
+]

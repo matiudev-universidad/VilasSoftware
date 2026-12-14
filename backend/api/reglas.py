@@ -9,9 +9,10 @@ from .errores import ErrorNegocio
 # ---------------- Roles y permisos (RBAC) ----------------
 PERMISOS = {
     "admin": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos", "crudEquipos",
-              "gestionarAlertas", "reportes", "auditoria", "verDispositivos", "gestionarDispositivos", "restablecer"],
+              "gestionarAlertas", "reportes", "auditoria", "verDispositivos", "gestionarDispositivos", "restablecer",
+              "revisarSolicitudes", "gestionarOperadores"],
     "encargada": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos", "crudEquipos",
-                  "gestionarAlertas", "reportes", "verDispositivos"],
+                  "gestionarAlertas", "reportes", "verDispositivos", "revisarSolicitudes", "gestionarOperadores"],
     "asistente": ["ver", "registrarLectura", "corregirLectura", "registrarMantencion", "verInsumos"],
     "ti": ["ver", "verDispositivos", "gestionarDispositivos", "auditoria"],
     "practicante": ["ver"],
@@ -27,6 +28,44 @@ CODIGO_DIGITOS = 6
 CODIGO_VIGENCIA_MINUTOS = 5   # el código vence a los 5 minutos
 CODIGO_MAX_INTENTOS = 5       # códigos incorrectos antes de anularlo (hay que volver a ingresar la contraseña)
 CODIGO_REENVIO_SEGUNDOS = 30  # espera antes de pedir otro código
+
+
+# ---------------- Lectura por QR (operadores sin cuenta) ----------------
+FOTO_MAX_MB = 8               # tamaño máximo de la foto del horómetro
+# Avance máximo posible por hora transcurrida entre la lectura anterior y la nueva
+AVANCE_MAX_POR_HORA = {"h": 1.0, "km": 120.0}
+AVANCE_TOLERANCIA = {"h": 1.0, "km": 20.0}   # margen por redondeos del operador
+
+
+def normalizar_rut(texto):
+    """'12.345.678-k' → '12345678-K' (o None si no tiene forma de RUT)."""
+    limpio = re.sub(r"[^0-9kK]", "", str(texto or "")).upper()
+    if len(limpio) < 2 or not limpio[:-1].isdigit():
+        return None
+    return f"{int(limpio[:-1])}-{limpio[-1]}"
+
+
+def digito_verificador(cuerpo):
+    """Dígito verificador del RUT chileno (módulo 11)."""
+    suma, factor = 0, 2
+    for d in reversed(str(cuerpo)):
+        suma += int(d) * factor
+        factor = 2 if factor == 7 else factor + 1
+    resto = 11 - suma % 11
+    return "0" if resto == 11 else "K" if resto == 10 else str(resto)
+
+
+def rut_valido(rut):
+    """rut normalizado ('12345678-5') con dígito verificador correcto."""
+    if not rut or "-" not in rut:
+        return False
+    cuerpo, dv = rut.split("-")
+    return cuerpo.isdigit() and 1_000_000 <= int(cuerpo) <= 99_999_999 and digito_verificador(cuerpo) == dv
+
+
+def avance_maximo(unidad, horas_transcurridas):
+    """Cuánto puede haber avanzado el horómetro/odómetro en ese tiempo (con tolerancia)."""
+    return max(0.0, horas_transcurridas) * AVANCE_MAX_POR_HORA.get(unidad, 1.0) + AVANCE_TOLERANCIA.get(unidad, 1.0)
 
 
 def validar_password(p):

@@ -9,9 +9,9 @@ import { Icon } from './Icon'
  * </Modal>
  * - Se cierra con la X, clic en el fondo o Escape (mejora: el prototipo no tenía Escape).
  * - Enfoca el primer campo al abrir.
- * - small = versión angosta (.modal-sm).
+ * - small = versión angosta (.modal-sm) · wide = versión ancha (.modal-lg).
  */
-export function Modal({ titulo, onClose, footer, error, small = false, children }) {
+export function Modal({ titulo, onClose, footer, error, small = false, wide = false, children }) {
   const ref = useRef(null)
   const enfocado = useRef(false)
 
@@ -42,7 +42,7 @@ export function Modal({ titulo, onClose, footer, error, small = false, children 
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className={`modal ${small ? 'modal-sm' : ''}`} role="dialog" aria-modal="true" ref={ref}>
+      <div className={`modal ${small ? 'modal-sm' : ''} ${wide ? 'modal-lg' : ''}`} role="dialog" aria-modal="true" ref={ref}>
         <div className="modal-head">
           <h2>{titulo}</h2>
           <button type="button" className="close-x" aria-label="Cerrar" onClick={onClose}>

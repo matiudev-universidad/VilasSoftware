@@ -68,3 +68,32 @@ export const mmss = (ms) => {
 
 /** Orden del semáforo de menor a mayor gravedad (para ordenar por estado) */
 export const ORDEN_ESTADO = { verde: 0, amarillo: 1, naranja: 2, rojo: 3, gris: 4 }
+
+/* ---------------- RUT chileno ---------------- */
+/** Dígito verificador (módulo 11) */
+export function dvRut(cuerpo) {
+  let suma = 0
+  let factor = 2
+  for (const d of String(cuerpo).split('').reverse()) {
+    suma += Number(d) * factor
+    factor = factor === 7 ? 2 : factor + 1
+  }
+  const r = 11 - (suma % 11)
+  return r === 11 ? '0' : r === 10 ? 'K' : String(r)
+}
+
+/** Mientras se escribe: "123456785" → "12.345.678-5" */
+export function formatearRut(texto) {
+  const limpio = String(texto).replace(/[^0-9kK]/g, '').toUpperCase().slice(0, 9)
+  if (limpio.length < 2) return limpio
+  const cuerpo = limpio.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${cuerpo}-${limpio.slice(-1)}`
+}
+
+/** El RUT tiene forma correcta y su dígito verificador cuadra */
+export function rutValido(texto) {
+  const limpio = String(texto).replace(/[^0-9kK]/g, '').toUpperCase()
+  if (limpio.length < 8) return false
+  const cuerpo = limpio.slice(0, -1)
+  return /^\d+$/.test(cuerpo) && dvRut(cuerpo) === limpio.slice(-1)
+}

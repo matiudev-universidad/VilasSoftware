@@ -147,8 +147,8 @@ Inicia sesión en http://localhost:5173 con el **correo** de uno de estos usuari
 
 | Usuario | Correo | Rol | Qué puede hacer |
 |---|---|---|---|
-| Rodrigo Soto | `admin@vilasmotors.cl` | Administrador del sistema | Todo: equipos, lecturas, mantenciones, alertas, reportes, dispositivos, auditoría y restablecer datos |
-| James Ramírez | `james@vilasmotors.cl` | Encargada de Planificación | Equipos (crear, editar, dar de baja), lecturas, mantenciones, alertas, reportes y ver dispositivos |
+| Rodrigo Soto | `admin@vilasmotors.cl` | Administrador del sistema | Todo: equipos, lecturas, solicitudes de lectura por QR, operadores, mantenciones, alertas, reportes, dispositivos, auditoría y restablecer datos |
+| James Ramírez | `james@vilasmotors.cl` | Encargada de Planificación | Equipos (crear, editar, dar de baja), lecturas, revisar solicitudes de lectura por QR, operadores autorizados, mantenciones, alertas, reportes y ver dispositivos |
 | Camila Rojas | `asistente@vilasmotors.cl` | Asistente de Planificación | Registrar y corregir lecturas, registrar mantenciones y ver insumos |
 | Marcelo Henríquez | `ti@vilasmotors.cl` | TI · Soporte de sistemas | Gestionar dispositivos IoT (ESP32 / GPS) y ver la auditoría |
 | Diego Muñoz | `practicante@vilasmotors.cl` | Practicante | Solo lectura |
@@ -202,6 +202,29 @@ Preventiva**; si se hizo **pasada, es Correctiva** (ej.: pauta de 1.000 h progra
 Cada insumo tiene un **stock completo** (bodega llena). **Sin stock** = 0 · **Stock crítico** = se consumió más de
 1/3 del stock completo (de 100 quedan 65) · **Disponible** = el resto. Litros y unidades se manejan por separado
 (por defecto 200 L y 10 un); el administrador y la encargada pueden ajustar el stock completo de cada insumo.
+
+**Lectura de horómetro por QR (equipos sin telemetría)**
+
+1. En la **ficha del equipo**, el botón **Adhesivo QR** muestra el código QR del equipo y permite **imprimirlo** para
+   pegarlo junto al horómetro. El QR lleva un **token aleatorio**, no el código del equipo; si el adhesivo se pierde,
+   **Generar QR nuevo** invalida el anterior.
+2. El operador escanea el QR con su celular y se abre un formulario **sin iniciar sesión** con el código, nombre,
+   tipo y patente de la máquina. Escribe su **RUT** y el sistema muestra su nombre (debe estar en
+   **Operadores autorizados** y habilitado). Luego informa el horómetro y toma una **foto**.
+   Si el equipo tiene un dispositivo de telemetría **en línea**, el formulario no se habilita (ya se mide solo).
+3. La lectura queda **pendiente** en **Solicitudes de lectura** (menú lateral, con contador). La Encargada de
+   Planificación o el administrador comparan la foto con el valor y pueden **aceptar**, **modificar** el valor
+   (con motivo) o **rechazar** (con motivo).
+4. Al aceptar, el sistema comprueba que el valor sea **coherente**: no puede haber avanzado más de lo posible en el
+   tiempo transcurrido desde la última lectura (1 h por hora en horómetros, 120 km por hora en odómetros), ni ser
+   más antiguo que otra lectura ya registrada. Un valor **menor** al actual se acepta solo como **corrección con
+   motivo**. Recién entonces se actualiza el horómetro, con la **hora en que el operador la envió**.
+
+RUT de prueba habilitados: `15.234.876-2`, `17.892.345-5`, `12.765.432-8`, `18.456.789-K`
+(`16.543.210-K` está deshabilitado). Las fotos se guardan en `backend/media/` y **solo se ven con sesión iniciada**.
+
+> En desarrollo el QR apunta a `http://localhost:5173`, así que solo abre en el mismo computador. Para probarlo
+> desde un celular usa la URL publicada en PythonAnywhere.
 
 **Panel de administración de Django**
 
@@ -355,6 +378,7 @@ application = get_wsgi_application()
 
    Guarda con el botón **Save**.
 6. En la sección **Security** activa **Force HTTPS**.
+   **No** agregues `/media/` en **Static files**: las fotos de los horómetros deben pasar por la API, que exige sesión.
 7. Arriba de la pestaña **Web**, presiona el botón verde **Reload**.
 
 Abre `https://TUUSUARIO.pythonanywhere.com` y entra como en la sección 5.

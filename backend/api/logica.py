@@ -164,36 +164,43 @@ def eliminar_equipo(usuario, equipo_id):
 
 # ---------------- Lecturas ----------------
 @transaction.atomic
-def registrar_lectura(usuario, equipo_id, valor, origen="manual", motivo="", dispositivo=None, fecha=None):
-    """dispositivo: el Dispositivo que envió la lectura (None si es manual).
+def registrar_lectura(usuario, equipo_id, valor, origen="manual", motivo="", dispositivo=None, fecha=None, solicitud=None):
+    """dispositivo: el Dispositivo que envió la lectura (solo ESP32/GPS).
+    origen "QR": la Encargada aprobó una solicitud enviada por un operador (solicitud = esa SolicitudLectura);
+    sigue las mismas reglas que una lectura manual.
     Devuelve {ok, estado} | {ok: False, requiereMotivo, anterior} | {ok: False, inconsistente}."""
     eq = obtener_equipo(equipo_id)
     valor = _num(valor)
     if valor is None or valor < 0:
         raise ErrorNegocio("Ingresa un valor numérico válido.")
+    por_persona = origen in ("manual", "QR")
     if origen == "manual":
         requiere(usuario, "registrarLectura")
+    elif origen == "QR":
+        requiere(usuario, "revisarSolicitudes")
     fecha = fecha or timezone.now()
     anterior = eq.horometro
     es_correccion = valor < anterior
 
-    if es_correccion and origen == "manual":
+    if es_correccion and por_persona:
         if not motivo:
             return {"ok": False, "requiereMotivo": True, "anterior": anterior}
         requiere(usuario, "corregirLectura")
-    if es_correccion and origen != "manual":
+    if es_correccion and not por_persona:
         # El dispositivo informó menos que la última lectura: posible reinicio o falla
         Incidencia.objects.create(equipo=eq, fecha=fecha, valor=valor, anterior=anterior, dispositivo=dispositivo)
         auditar(usuario, "Lectura inconsistente",
                 f"{eq.codigo}: {dispositivo.device_id if dispositivo else origen} informó {fmt(valor)} con último valor {fmt(anterior)} (no se actualizó el horómetro)")
         return {"ok": False, "inconsistente": True}
 
-    Lectura.objects.create(
+    lectura = Lectura.objects.create(
         equipo=eq, valor=valor, fecha=fecha, origen=origen,
-        registrado_por=_autenticado(usuario) if origen == "manual" else None,
-        dispositivo=dispositivo if origen != "manual" else None,
+        registrado_por=_autenticado(usuario) if por_persona else None,
+        dispositivo=dispositivo if not por_persona else None,
         es_correccion=es_correccion, motivo=motivo or "", valor_anterior=anterior,
     )
+    if solicitud is not None:
+        solicitud.lectura = lectura
     eq.horometro = valor
     eq.save(update_fields=["horometro"])
     auditar(

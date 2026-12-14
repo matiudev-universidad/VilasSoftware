@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { ModalQR } from '../components/equipos/ModalQR'
 import { PanelMapa } from '../components/equipos/PanelMapa'
 import { ModalLectura } from '../components/lecturas/ModalLectura'
 import { ModalMantencion } from '../components/mantenciones/ModalMantencion'
@@ -35,6 +36,7 @@ export default function FichaEquipo() {
   const { puede } = useAuth()
   const [registrar, setRegistrar] = useState(false)
   const [mantencion, setMantencion] = useState(false)
+  const [qr, setQr] = useState(false)
 
   const { datos: e, cargando } = useConsulta(() => equiposApi.getEquipo(id), [id])
   const { datos: categorias } = useConsulta(() => catalogos.getCategorias())
@@ -73,6 +75,9 @@ export default function FichaEquipo() {
           <h1>Ficha de equipo</h1>
         </div>
         <div className="head-actions">
+          {puede('crudEquipos') && (
+            <Button icon="qr" onClick={() => setQr(true)}>Adhesivo QR</Button>
+          )}
           {puede('registrarLectura') && (
             <Button icon="gauge" onClick={() => setRegistrar(true)}>Registrar lectura</Button>
           )}
@@ -149,7 +154,7 @@ export default function FichaEquipo() {
           <div className="sub">
             Última lectura{' '}
             {lects[0]
-              ? `${fecha(lects[0].fecha)} · ${lects[0].origen === 'manual' ? 'manual' : `automática (${lects[0].origen})`}`
+              ? `${fecha(lects[0].fecha)} · ${lects[0].origen === 'manual' ? 'manual' : lects[0].origen === 'QR' ? 'operador por QR' : `automática (${lects[0].origen})`}`
               : '—'}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18 }} className="mono small">
@@ -203,6 +208,8 @@ export default function FichaEquipo() {
                       <td>
                         {l.origen === 'manual' ? (
                           <span className="src manual"><Icon name="user" size={12} />Manual</span>
+                        ) : l.origen === 'QR' ? (
+                          <span className="src qr"><Icon name="qr" size={12} />QR</span>
                         ) : (
                           <span className="src esp"><Icon name={l.origen === 'GPS' ? 'pin' : 'antenna'} size={12} />{l.origen}</span>
                         )}
@@ -221,6 +228,7 @@ export default function FichaEquipo() {
 
       {registrar && <ModalLectura equipoId={e.id} onClose={() => setRegistrar(false)} />}
       {mantencion && <ModalMantencion equipoId={e.id} onClose={() => setMantencion(false)} />}
+      {qr && <ModalQR equipo={e} onClose={() => setQr(false)} />}
     </>
   )
 }

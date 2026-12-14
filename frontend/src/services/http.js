@@ -21,9 +21,13 @@ async function pedir(metodo, ruta, cuerpo) {
     headers: { Accept: 'application/json' },
   }
   if (metodo !== 'GET') {
-    opciones.headers['Content-Type'] = 'application/json'
     opciones.headers['X-CSRFToken'] = leerCookie('csrftoken') ?? ''
-    if (cuerpo !== undefined) opciones.body = JSON.stringify(cuerpo)
+    if (cuerpo instanceof FormData) {
+      opciones.body = cuerpo // el navegador pone el Content-Type multipart con su separador
+    } else {
+      opciones.headers['Content-Type'] = 'application/json'
+      if (cuerpo !== undefined) opciones.body = JSON.stringify(cuerpo)
+    }
   }
 
   let respuesta
@@ -34,7 +38,12 @@ async function pedir(metodo, ruta, cuerpo) {
   }
 
   const texto = await respuesta.text()
-  const datos = texto ? JSON.parse(texto) : null
+  let datos = null
+  try {
+    datos = texto ? JSON.parse(texto) : null
+  } catch {
+    // respuesta que no es JSON (ej. página de error del servidor): se informa con el código HTTP
+  }
 
   if (!respuesta.ok) {
     const mensaje = datos?.detail || `Error ${respuesta.status} al llamar a ${ruta}`
@@ -53,4 +62,9 @@ export const api = {
   post: (ruta, cuerpo) => pedir('POST', ruta, cuerpo ?? {}),
   put: (ruta, cuerpo) => pedir('PUT', ruta, cuerpo),
   delete: (ruta) => pedir('DELETE', ruta),
+  /** Envía un formulario con archivos (FormData) */
+  postForm: (ruta, formData) => pedir('POST', ruta, formData),
 }
+
+/** URL de un recurso de la API para usarla directamente (ej. <img src>) */
+export const urlApi = (ruta) => `${API_URL}${ruta}`

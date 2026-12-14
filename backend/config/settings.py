@@ -132,6 +132,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"  # python manage.py collectstatic (estilos del /admin)
 
+# Fotos de horómetro enviadas por QR. NO se publican como estáticos: solo se ven
+# a través de la API, con sesión iniciada (api/solicitudes/<id>/foto/).
+MEDIA_ROOT = Path(os.getenv("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
+
 # Frontend React compilado (npm run build:django → backend/web). Django lo sirve en producción,
 # así frontend y API comparten dominio y la sesión por cookie funciona sin CORS.
 FRONTEND_DIR = BASE_DIR / "web"
